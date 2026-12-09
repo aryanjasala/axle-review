@@ -4,7 +4,7 @@ Tags: notes, review, draft, preview, feedback
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,12 @@ Yes, per site. A network admin can pause review links on every site at once from
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
 
 == Changelog ==
+
+= 1.3.0 =
+* New: a review-by date with one reminder
+* Fix: approvals, live page edits and reviewer lockouts
+* Fix: meet WordPress.org guidelines
+* Fix: match WordPress core layout on every screen size
 
 = 1.2.0 =
 * Fix: add a nonce to the review link forms and keep notices to the plugin's screens
