@@ -92,7 +92,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="A reviewer leaving a note on a block of the draft"><br><sub>A reviewer leaving a note on a block of the draft</sub></td>
   </tr>
   <tr>
@@ -100,7 +100,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The editor before publishing, with the gate holding back a post that has open notes"><br><sub>The editor before publishing, with the gate holding back a post that has open notes</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with the pause button</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="Settings > Writing > Review: the publish gate, link defaults and Slack"><br><sub>Settings > Writing > Review: the publish gate, link defaults and Slack</sub></td>
   </tr>
 </table>

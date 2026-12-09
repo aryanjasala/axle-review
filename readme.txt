@@ -145,11 +145,11 @@ Yes, per site. A network admin can pause review links on every site at once from
 
 == Screenshots ==
 
-1. The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link made in a dialog.
+1. The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog.
 2. A reviewer leaving a note on a block of the draft.
 3. Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments.
 4. The editor before publishing, with the gate holding back a post that has open notes.
-5. Dashboard > Notes > Review links: every link on the site, with the pause button.
+5. Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button.
 6. Settings > Writing > Review: the publish gate, link defaults and Slack.
 7. The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code".
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
