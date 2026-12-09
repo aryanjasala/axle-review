@@ -281,6 +281,7 @@ final class LinksPage implements Service {
 				'password'    => isset( $_POST['password'] ) ? sanitize_text_field( wp_unslash( $_POST['password'] ) ) : '',
 				'allow_notes' => ! empty( $_POST['allow_notes'] ),
 				'share_notes' => ! empty( $_POST['share_notes'] ),
+				'review_by'   => isset( $_POST['review_by'] ) ? sanitize_text_field( wp_unslash( $_POST['review_by'] ) ) : '',
 			)
 		);
 
@@ -615,6 +616,13 @@ final class LinksPage implements Service {
 		echo '</select></td></tr>';
 
 		printf(
+			'<tr><th scope="row"><label for="axle-rv-review-by">%1$s</label></th><td><input type="date" id="axle-rv-review-by" name="review_by" min="%2$s" aria-describedby="axle-rv-review-by-help"><p class="description" id="axle-rv-review-by-help">%3$s</p></td></tr>',
+			esc_html__( 'Review by (optional)', 'axle-review' ),
+			esc_attr( wp_date( 'Y-m-d' ) ),
+			esc_html__( 'The link shows as overdue if there is no answer by then. With an email address below, the reviewer gets one reminder the day before.', 'axle-review' )
+		);
+
+		printf(
 			'<tr><th scope="row"><label for="axle-rv-views">%1$s</label></th><td><input type="number" id="axle-rv-views" name="max_views" min="0" step="1" value="%2$d" class="small-text" aria-describedby="axle-rv-views-help"><p class="description" id="axle-rv-views-help">%3$s</p></td></tr>',
 			esc_html__( 'View limit', 'axle-review' ),
 			(int) $this->settings->default_max_views(),
@@ -726,6 +734,7 @@ final class LinksPage implements Service {
 			'reply_seen'    => __( 'Saw replies', 'axle-review' ),
 			'denied'        => __( 'Refused', 'axle-review' ),
 			'decision'      => __( 'Answered', 'axle-review' ),
+			'reminder'      => __( 'Reminder sent', 'axle-review' ),
 		);
 	}
 }

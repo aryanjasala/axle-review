@@ -154,6 +154,11 @@ final class EditorRoutes implements Service {
 							'type'    => 'string',
 							'default' => '',
 						),
+						'review_by'   => array(
+							'type'        => 'string',
+							'default'     => '',
+							'description' => 'A Y-m-d date in the site time zone, or empty.',
+						),
 					),
 				),
 			)
@@ -331,6 +336,7 @@ final class EditorRoutes implements Service {
 				'password'    => (string) $request->get_param( 'password' ),
 				'allow_notes' => (bool) $request->get_param( 'allow_notes' ),
 				'share_notes' => (bool) $request->get_param( 'share_notes' ),
+				'review_by'   => (string) $request->get_param( 'review_by' ),
 			)
 		);
 

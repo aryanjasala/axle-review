@@ -22,7 +22,7 @@ final class Links {
 	/**
 	 * Creates a link.
 	 *
-	 * @param array $args post_id, label, expires (seconds from now), max_views, email, password, allow_notes, share_notes, created_by.
+	 * @param array $args post_id, label, expires (seconds from now), max_views, email, password, allow_notes, share_notes, created_by, review_by (a Y-m-d date in the site's time zone).
 	 * @return array{id: int, token: string, url: string, link: array}|\WP_Error
 	 */
 	public function create( array $args ) {
@@ -53,6 +53,11 @@ final class Links {
 		// Sanitized like any text field, here and where a reviewer types it, so the two match.
 		$password = isset( $args['password'] ) ? sanitize_text_field( (string) $args['password'] ) : '';
 
+		$review_by = self::review_by_time( sanitize_text_field( (string) ( $args['review_by'] ?? '' ) ), time() + $expires );
+		if ( is_wp_error( $review_by ) ) {
+			return $review_by;
+		}
+
 		$row = array(
 			'post_id'       => (int) $post->ID,
 			'token_hash'    => self::hash( $token ),
@@ -66,6 +71,7 @@ final class Links {
 			'password_hash' => '' === $password ? null : wp_hash_password( $password ),
 			'allow_notes'   => isset( $args['allow_notes'] ) ? (int) (bool) $args['allow_notes'] : 1,
 			'share_notes'   => (int) ! empty( $args['share_notes'] ),
+			'review_by'     => $review_by ? gmdate( 'Y-m-d H:i:s', $review_by ) : null,
 		);
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- The plugin's own table.
@@ -92,6 +98,112 @@ final class Links {
 			'url'   => $url,
 			'link'  => $link,
 		);
+	}
+
+	/**
+	 * The review-by time of a link: the end of a day in the site's time zone,
+	 * or the link's expiry when that comes first on the same day.
+	 *
+	 * @param string   $date       A Y-m-d date, or empty for none.
+	 * @param int      $expires_at When the link expires, Unix time.
+	 * @param int|null $now        Unix time, for tests.
+	 * @return int|\WP_Error Unix time, 0 for none.
+	 */
+	public static function review_by_time( string $date, int $expires_at, ?int $now = null ) {
+		$date = trim( $date );
+		if ( '' === $date ) {
+			return 0;
+		}
+
+		$zone = wp_timezone();
+		$day  = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d', $date, $zone ) : false;
+		if ( ! $day || $day->format( 'Y-m-d' ) !== $date ) {
+			return new \WP_Error( 'axle_review_bad_review_by', __( 'The review-by date is not a date. Use the form 2026-12-31.', 'axle-review' ), array( 'status' => 400 ) );
+		}
+
+		$end = $day->setTime( 23, 59, 59 )->getTimestamp();
+		if ( $end <= ( null === $now ? time() : $now ) ) {
+			return new \WP_Error( 'axle_review_review_by_past', __( 'That review-by date has passed. Pick today or a later day.', 'axle-review' ), array( 'status' => 400 ) );
+		}
+
+		$last_day = ( new \DateTimeImmutable( '@' . $expires_at ) )->setTimezone( $zone )->format( 'Y-m-d' );
+		if ( $date > $last_day ) {
+			return new \WP_Error( 'axle_review_review_by_late', __( 'The link expires before that date. Pick an earlier date, or let the link last longer.', 'axle-review' ), array( 'status' => 400 ) );
+		}
+
+		return min( $end, $expires_at );
+	}
+
+	/**
+	 * Whether a link's review-by date has passed without an answer.
+	 *
+	 * @param array    $link Link.
+	 * @param int|null $now  Unix time, for tests.
+	 * @return bool
+	 */
+	public static function overdue( array $link, ?int $now = null ): bool {
+		$by = (string) ( $link['review_by'] ?? '' );
+		if ( '' === $by || '' !== (string) ( $link['decision'] ?? '' ) || 'revoked' === (string) ( $link['status'] ?? '' ) ) {
+			return false;
+		}
+
+		return (int) strtotime( $by . ' UTC' ) <= ( null === $now ? time() : $now );
+	}
+
+	/**
+	 * The review-by date of a link in the site's date format, or an empty string.
+	 *
+	 * @param array $link Link.
+	 * @return string
+	 */
+	public static function review_by_label( array $link ): string {
+		$by = (string) ( $link['review_by'] ?? '' );
+
+		return '' === $by ? '' : (string) wp_date( (string) get_option( 'date_format' ), (int) strtotime( $by . ' UTC' ) );
+	}
+
+	/**
+	 * Links whose one reminder is due: a review-by date within the lead time
+	 * (or passed), no answer, no reminder yet, an email address to send it to,
+	 * and a link that still opens. A link made in the last hour waits, so a
+	 * short deadline does not send a reminder with the first email.
+	 *
+	 * @param int $now   Unix time.
+	 * @param int $lead  Seconds before the review-by time.
+	 * @param int $limit Most links at a time.
+	 * @return array[] Links.
+	 */
+	public function due_reminders( int $now, int $lead, int $limit = 50 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cron, on the plugin's own table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM %i WHERE review_by IS NOT NULL AND reminded_at IS NULL AND decision = '' AND email IS NOT NULL AND email <> '' AND revoked_at IS NULL AND expires_at > %s AND ( max_views = 0 OR views < max_views ) AND review_by <= %s AND created_at <= %s ORDER BY review_by ASC LIMIT %d",
+				Schema::links_table(),
+				gmdate( 'Y-m-d H:i:s', $now ),
+				gmdate( 'Y-m-d H:i:s', $now + $lead ),
+				gmdate( 'Y-m-d H:i:s', $now - HOUR_IN_SECONDS ),
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+
+		return array_map( array( self::class, 'normalize' ), (array) $rows );
+	}
+
+	/**
+	 * Marks a link's reminder as sent, once: false when another run did it first.
+	 *
+	 * @param int $id  Link ID.
+	 * @param int $now Unix time.
+	 * @return bool
+	 */
+	public function claim_reminder( int $id, int $now ): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- An atomic claim on the plugin's own table.
+		return 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET reminded_at = %s WHERE id = %d AND reminded_at IS NULL', Schema::links_table(), gmdate( 'Y-m-d H:i:s', $now ), $id ) );
 	}
 
 	/**
@@ -359,6 +471,10 @@ final class Links {
 		$link['seen_at']           = (string) ( $row['seen_at'] ?? '' );
 		$link['visit_snapshot']    = (string) ( $row['visit_snapshot'] ?? '' );
 		$link['visit_at']          = (string) ( $row['visit_at'] ?? '' );
+
+		// Added in database version 3: the review-by date and its one reminder.
+		$link['review_by']   = (string) ( $row['review_by'] ?? '' );
+		$link['reminded_at'] = (string) ( $row['reminded_at'] ?? '' );
 
 		$link['status'] = self::status( $link );
 
@@ -658,6 +774,10 @@ final class Links {
 			'decision'       => (string) ( $link['decision'] ?? '' ),
 			'decided_at'     => self::iso( (string) ( $link['decided_at'] ?? '' ) ),
 			'outdated'       => '' !== (string) ( $link['outdated_at'] ?? '' ),
+			'review_by'      => self::iso( (string) ( $link['review_by'] ?? '' ) ),
+			'review_by_date' => self::review_by_label( $link ),
+			'overdue'        => self::overdue( $link ),
+			'reminded_at'    => self::iso( (string) ( $link['reminded_at'] ?? '' ) ),
 		);
 	}
 

@@ -1,6 +1,7 @@
 /* Axle Review: editor panels. */
 .axle-rv-links,
 .axle-rv-gate-notes,
+.axle-rv-review-by-list,
 .axle-rv-activity {
 	margin: 0 0 12px;
 	padding: 0;
@@ -26,6 +27,14 @@
 .axle-rv-link--revoked .axle-rv-link__head,
 .axle-rv-link--expired .axle-rv-link__head {
 	opacity: 0.8;
+}
+
+.axle-rv-link__review-by.is-overdue {
+	font-weight: 600;
+}
+
+.axle-rv-review-by-list li {
+	margin: 0 0 8px;
 }
 
 .axle-rv-link__actions {

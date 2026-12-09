@@ -377,6 +377,23 @@ final class LinksTable extends \WP_List_Table {
 			'revoked' => 'neutral',
 		);
 
-		return sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span>', esc_attr( $tones[ $item['status'] ] ?? 'neutral' ), esc_html( LinksPage::status_label( (string) $item['status'] ) ) );
+		$out = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span>', esc_attr( $tones[ $item['status'] ] ?? 'neutral' ), esc_html( LinksPage::status_label( (string) $item['status'] ) ) );
+
+		$by = Links::review_by_label( $item );
+		if ( '' !== $by && '' === (string) $item['decision'] && 'revoked' !== $item['status'] ) {
+			if ( Links::overdue( $item ) ) {
+				$out .= '<br><span class="axle-badge axle-badge--warning">' . esc_html__( 'Overdue', 'axle-review' ) . '</span> ';
+				/* translators: %s: a date. */
+				$out .= esc_html( sprintf( __( 'review by %s', 'axle-review' ), $by ) );
+				if ( '' === (string) $item['last_opened_at'] ) {
+					$out .= ', ' . esc_html__( 'never opened', 'axle-review' );
+				}
+			} else {
+				/* translators: %s: a date. */
+				$out .= '<br><span class="axle-muted">' . esc_html( sprintf( __( 'Review by %s', 'axle-review' ), $by ) ) . '</span>';
+			}
+		}
+
+		return $out;
 	}
 }

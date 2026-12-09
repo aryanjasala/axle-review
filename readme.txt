@@ -20,6 +20,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 
 * Create links from the "Share for review" panel in the editor, under a draft in the posts list, or with WP-CLI.
 * Expiry from one hour to 30 days, a view limit (open once, a few times, or unlimited), an optional password, and an optional email lock ("Only this person can open it"): the reviewer gets a one-time code at that address, so a forwarded link is no use to anyone else.
+* A review-by date: the link shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder the day before.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
 * The link is shown once. Only a hash of it is stored.

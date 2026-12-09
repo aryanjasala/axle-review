@@ -14,7 +14,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 function axle_review_uninstall_site(): void {
 	global $wpdb;
 
-	foreach ( array( 'axle_review_prune', 'axle_review_digest_hourly', 'axle_review_digest_daily' ) as $axle_review_hook ) {
+	foreach ( array( 'axle_review_prune', 'axle_review_reminders', 'axle_review_digest_hourly', 'axle_review_digest_daily' ) as $axle_review_hook ) {
 		wp_clear_scheduled_hook( $axle_review_hook );
 	}
 

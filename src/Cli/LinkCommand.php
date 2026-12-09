@@ -124,6 +124,9 @@ final class LinkCommand {
 	 * [--send-to=<email>]
 	 * : Email the link to this address.
 	 *
+	 * [--review-by=<date>]
+	 * : A date in the site's time zone, such as 2026-12-31. The link shows as overdue after it, and a link with --email gets one reminder the day before.
+	 *
 	 * [--porcelain]
 	 * : Print only the URL.
 	 *
@@ -157,6 +160,7 @@ final class LinkCommand {
 				'allow_notes' => \WP_CLI\Utils\get_flag_value( $assoc_args, 'notes', true ),
 				'share_notes' => (bool) $this->settings->get( 'guest_sees_others' ),
 				'created_by'  => get_current_user_id(),
+				'review_by'   => (string) ( $assoc_args['review-by'] ?? '' ),
 			)
 		);
 
@@ -233,7 +237,7 @@ final class LinkCommand {
 			return;
 		}
 
-		$fields = isset( $assoc_args['fields'] ) ? explode( ',', (string) $assoc_args['fields'] ) : array( 'id', 'post_id', 'label', 'status', 'decision', 'reviewer', 'views', 'max_views', 'notes', 'email', 'expires_at' );
+		$fields = isset( $assoc_args['fields'] ) ? explode( ',', (string) $assoc_args['fields'] ) : array( 'id', 'post_id', 'label', 'status', 'decision', 'reviewer', 'views', 'max_views', 'notes', 'email', 'expires_at', 'review_by' );
 		\WP_CLI\Utils\format_items( $format, $rows, $fields );
 	}
 

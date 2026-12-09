@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const DB_VERSION        = '2';
+	public const DB_VERSION        = '3';
 	public const DB_VERSION_OPTION = 'axle_review_db_version';
 	public const PRUNE_HOOK        = 'axle_review_prune';
+	public const REMIND_HOOK       = 'axle_review_reminders';
 	public const DIGEST_HOOKS      = array(
 		'hourly' => 'axle_review_digest_hourly',
 		'daily'  => 'axle_review_digest_daily',
@@ -92,6 +93,7 @@ final class Schema {
 	 */
 	public static function clear_schedules(): void {
 		wp_clear_scheduled_hook( self::PRUNE_HOOK );
+		wp_clear_scheduled_hook( self::REMIND_HOOK );
 		foreach ( self::DIGEST_HOOKS as $hook ) {
 			wp_clear_scheduled_hook( $hook );
 		}
@@ -125,6 +127,10 @@ final class Schema {
 	public static function schedule(): void {
 		if ( ! wp_next_scheduled( self::PRUNE_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::PRUNE_HOOK );
+		}
+
+		if ( ! wp_next_scheduled( self::REMIND_HOOK ) ) {
+			wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'hourly', self::REMIND_HOOK );
 		}
 
 		foreach ( self::DIGEST_HOOKS as $frequency => $hook ) {
@@ -206,12 +212,15 @@ final class Schema {
 				seen_at datetime NULL,
 				visit_snapshot longtext NULL,
 				visit_at datetime NULL,
+				review_by datetime NULL,
+				reminded_at datetime NULL,
 				PRIMARY KEY  (id),
 				UNIQUE KEY token_hash (token_hash),
 				KEY post_id (post_id),
 				KEY post_decision (post_id,decision),
 				KEY created_by (created_by),
-				KEY email (email)
+				KEY email (email),
+				KEY review_by (review_by)
 			) {$charset};"
 		);
 

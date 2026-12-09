@@ -34,6 +34,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 ## Features
 
 - **Review links** from the editor's "Share for review" panel, the posts list or WP-CLI: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
+- **A review-by date** on a link: it shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder, with a new link, the day before
 - **Activity per link**: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or **pause every link** at once after a leak
 - **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
 - **Links die on their own** when the post is published, made private or trashed, and when the person who made them is deleted
@@ -137,9 +138,10 @@ src/
 ├── Attacher.php          puts reviewer notes on their block
 ├── Gate.php              the publish gate
 ├── Alerts.php            email, digests and Slack
+├── Reminders.php         the one reminder before a review-by date
 ├── Lifecycle.php         what ends links, clean-up
 ├── Privacy.php           export, erase and policy text
-├── Abilities.php         abilities for agents
+├── Abilities.php         read-only abilities for agents
 ├── Frontend/ReviewView.php  the review page and its gates
 ├── Rest/                 guest and editor routes
 ├── Admin/                inbox, links, settings, profile, editor assets

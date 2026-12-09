@@ -11,6 +11,15 @@ Each link has:
 - an optional email lock ("Only this person can open it"): the page shows the address with its middle hidden (`p•••@acme.com`) and one button. After the reviewer asks for a code (6 digits, valid 10 minutes), step 2 shows the code field and **Send a new code**. The last two codes work, so a second click does not make the first email useless. A forwarded link still asks for the code. In the editor and on the Review links view, the one email field also sends the link to that address
 - an optional password, stored with `wp_hash_password()`
 - whether the reviewer may leave notes, and whether they see notes other reviewers left
+- an optional review-by date
+
+### Review-by date and the one reminder
+
+A link can carry a review-by date (the "Review by" field in the editor's Create a review link dialog and on the Review links view, `--review-by=<Y-m-d>` in WP-CLI, `review_by` in `POST /links`). It is the end of that day in the site's time zone, or the link's expiry when that comes first on the same day. A date that has passed, or comes after the day the link expires, is refused (`axle_review_review_by_past`, `axle_review_review_by_late`).
+
+Until the reviewer answers, the link shows "Review by" in the editor panel and in the Status column of Review links, and "Overdue" once the date passes, with "never opened" when nobody opened it. The editor's pre-publish checks list every unanswered link with a date as "Reviews not answered", so you see who never looked before you publish. It does not hold publishing back.
+
+When a link with an email address has no answer a day before its date (`axle_review_reminder_lead`), an hourly cron event (`axle_review_reminders`) emails the reviewer one reminder. Only a hash of each link is kept, so the reminder carries a new link, as Ask again does, and the earlier one stops working. A link made in the last hour waits, links without an address are never emailed (the plugin keeps no other way to reach the reviewer), and the reminder time is claimed before the email goes out, so a link is reminded at most once. The activity log records `reminder`.
 
 Five wrong codes or passwords lock the visitor out of that link for 15 minutes (`axle_review_lockout_duration`). The visitor is their IP address together with the link, so reviewers who share an office or CDN address are not locked out of other links. A wrong try never lengthens a code's life, and wrong tries never drop the codes: someone guessing with a forwarded link locks only themselves out, and the codes in the reviewer's inbox keep working. The link as a whole only locks after ten times that many failures from all visitors together (`axle_review_link_fail_ceiling`). When one visitor reaches the limit, the person who made the link gets an email (at most one an hour) with the address of the Review links view, where they can Revoke the link or Ask again. One visitor can ask for five codes per link in 15 minutes (`axle_review_code_send_limit`), and a link sends at most twenty in that time from everyone together (`axle_review_link_send_ceiling`).
 
@@ -192,6 +201,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_gate_approvals_message` | `( string $message, array $count, WP_Post $post )`. The error and notice text when approvals are missing |
 | `axle_review_link_can_decide` | `( bool $allowed, array $link )`. Whether a link may approve or ask for changes. Default: the link lets the reviewer leave notes |
 | `axle_review_decisions_per_link_per_hour` | `( int $limit )`. Default 20, 1 to 200 |
+| `axle_review_reminder_lead` | `( int $seconds )`. How long before a link's review-by time its one reminder goes out. Default 1 day, 1 hour to 7 days |
 | `axle_review_reask_days` | `( int $days )`. The least a link has left after Ask again. Default 3, 1 to 30 |
 | `axle_review_visit_changes` | `( array\|null $changes, array $link, WP_Post $post )`. What the review page shows as changed since the last visit |
 | `axle_review_inbox_views` | `( array $views )`. Key => label. Unknown keys are ignored; remove a key to hide a view |
@@ -199,7 +209,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_notify_recipients` | `( int[] $user_ids, string $event, array $context )`. `guest_note` or `reply`. Each user's preference still applies |
 | `axle_review_digest_batch_size` | `( int $size )`. Users read at a time by a digest run; every user who chose a digest gets it. Default 500, 1 to 5000 |
 | `axle_review_digest_schedule` | `( int $hour )`. Site-time hour of the daily digest. Default 8, 0 to 23. Read when the event is scheduled |
-| `axle_review_email_subject` | `( string $subject, string $event, array $context )`. `code`, `link`, `guest_note`, `reply`, `digest`. Empty keeps the default |
+| `axle_review_email_subject` | `( string $subject, string $event, array $context )`. `code`, `link`, `guest_note`, `reply`, `digest`, `reminder`. Empty keeps the default |
 | `axle_review_email_message` | `( string $message, string $event, array $context )`. Plain text body. Empty keeps the default |
 | `axle_review_slack_payload` | `( array $payload, string $event, array $context )`. The JSON sent to Slack. An empty array sends nothing |
 | `axle_review_event_retention_days` | `( int $days )`. Link activity kept. Default 90, at least 1 |
@@ -248,6 +258,7 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_changes_requested` | `( array $link, WP_Post $post, string $previous )` after a reviewer asked for changes |
 | `axle_review_approval_outdated` | `( array $link, WP_Post $post, array $changes )` once, when a post was edited after an approval |
 | `axle_review_reask_sent` | `( array $link, int $by, bool $emailed )` after a reviewer was asked to look again |
+| `axle_review_reminder_sent` | `( array $link, bool $emailed )` after a link's one reminder, with a new link, was sent |
 | `axle_review_gate_approvals_blocked` | `( WP_Post $post, array $approvals, string $to )` when too few approvals held publishing back |
 | `axle_review_gate_overridden` | `( WP_Post $post, int $user_id, string $reason, WP_Comment[] $notes )` after someone chose to publish anyway |
 | `axle_review_digest_sent` | `( int $user_id, array $items )` after a digest email |
@@ -302,7 +313,7 @@ Under `/wp-json/axle-review/v1/`:
 ## WP-CLI
 
 ```sh
-wp axle-review link create <post> [--label=<label>] [--expires=7d] [--views=1] [--email=<email>] [--password[=<password>]] [--no-notes] [--send-to=<email>] [--porcelain]
+wp axle-review link create <post> [--label=<label>] [--expires=7d] [--views=1] [--email=<email>] [--password[=<password>]] [--no-notes] [--send-to=<email>] [--review-by=<Y-m-d>] [--porcelain]
 wp axle-review link list [--post=<id>] [--status=active|used|expired|revoked] [--format=<format>]
 wp axle-review link revoke <id>... [--post=<id>]
 wp axle-review link ask-again <id> [--porcelain]   # new URL for a reviewer who answered; emailed when the link has an address
@@ -342,14 +353,14 @@ Critical when the tables are missing. Recommended when:
 
 | Where | Contents |
 | --- | --- |
-| `{prefix}axle_review_links` table | One row per link: post, token hash, label, creator, created, expires, view limit, views, email (for codes), password hash, notes allowed, sharing, revoked when and by whom, last opened. Sign-off adds the reviewer's name, decision, comment, when, the mirrored note, when the approval went out of date, when they were asked again, and the snapshots of what they saw (hashes only, no text) |
-| `{prefix}axle_review_events` table | Link activity: `open`, `code_sent`, `code_ok`, `code_fail`, `password_fail`, `guess_alert`, `note`, `reply_seen`, `denied`, `decision`, with the time, anonymised IP, browser family and note ID. Kept 90 days |
+| `{prefix}axle_review_links` table | One row per link: post, token hash, label, creator, created, expires, view limit, views, email (for codes), password hash, notes allowed, sharing, revoked when and by whom, last opened. Sign-off adds the reviewer's name, decision, comment, when, the mirrored note, when the approval went out of date, when they were asked again, and the snapshots of what they saw (hashes only, no text). Database version 3 adds the review-by time and when its reminder went out |
+| `{prefix}axle_review_events` table | Link activity: `open`, `code_sent`, `code_ok`, `code_fail`, `password_fail`, `guess_alert`, `note`, `reply_seen`, `denied`, `decision`, `reminder`, with the time, anonymised IP, browser family and note ID. Kept 90 days |
 | Comment meta on reviewer notes | `_axr_link_id`, `_axr_anchor` (path, hash, block name, quote), `_axr_pending_attach`, `_axr_email_verified`, `_axr_session` (to find a reviewer's own threads), `_axr_orphaned`, `_axr_decision` (on the note that mirrors an answer) |
 | Post meta | `_axr_change_of` (on a working copy: its live post), `_axr_change_copy` (on a live post: its copy), `_axr_change_base` (hash of the live post when the copy was made), `_axr_change_undo` (JSON: what Undo puts back) |
 | User meta | `axle_review_notify` (instant, hourly, daily, off), `axle_review_inbox_seen`, `axle_review_digest_sent`, `axle_review_steps_dismissed` |
 | Options | `axle_review_settings`, `axle_review_paused`, `axle_review_slack` (webhook), `axle_review_slack_status`, `axle_review_cache_warning`, `axle_review_db_version`; site option `axle_review_network_paused` |
 | Transients | Email codes (the last two), failure counters, a guessing-alert guard, page render IDs, gate overrides |
-| Cron | `axle_review_prune` (daily), `axle_review_digest_hourly`, `axle_review_digest_daily` |
+| Cron | `axle_review_prune` (daily), `axle_review_reminders` (hourly), `axle_review_digest_hourly`, `axle_review_digest_daily` |
 
 Uninstalling drops both tables and deletes the options, user meta, comment meta, the post meta above (working copies stay as ordinary drafts), transients and cron events, on every site of a network. Reviewer notes stay, since they are core Notes now; `axle_review_delete_guest_notes_on_uninstall` deletes them.
 
