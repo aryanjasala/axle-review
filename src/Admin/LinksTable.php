@@ -73,7 +73,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The columns of the Links list.
 	 *
 	 * @return array
 	 */
@@ -93,7 +93,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Revoke, for the checked links.
 	 *
 	 * @return array
 	 */
@@ -257,7 +257,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Post.
+	 * The Post column: the post's title, linked to its review links.
 	 *
 	 * @param array $item Link.
 	 * @return string
@@ -276,7 +276,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Creator.
+	 * The Created by column: who made the link.
 	 *
 	 * @param array $item Link.
 	 * @return string
@@ -364,7 +364,8 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Status.
+	 * The Status column: the link's status, and its review-by date while an
+	 * answer is due.
 	 *
 	 * @param array $item Link.
 	 * @return string

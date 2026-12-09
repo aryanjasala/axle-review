@@ -70,7 +70,7 @@ final class SiteHealth implements Service {
 	}
 
 	/**
-	 * Adds the test.
+	 * Adds the Axle Review test to Site Health.
 	 *
 	 * @param array $tests Tests.
 	 * @return array

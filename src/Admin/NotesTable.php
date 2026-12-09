@@ -63,7 +63,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The columns of the Notes list.
 	 *
 	 * @return array
 	 */
@@ -81,7 +81,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Resolve and Reopen, for the checked notes.
 	 *
 	 * @return array
 	 */
@@ -308,7 +308,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Status.
+	 * The Status column: Open or Resolved.
 	 *
 	 * @param \WP_Comment $item Note.
 	 * @return string

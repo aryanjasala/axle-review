@@ -152,7 +152,7 @@ final class SettingsSection implements Service {
 	}
 
 	/**
-	 * Gate fields.
+	 * Prints the Publish gate settings.
 	 */
 	public function field_gate(): void {
 		$settings = $this->settings->all();
@@ -215,7 +215,7 @@ final class SettingsSection implements Service {
 	}
 
 	/**
-	 * Slack field.
+	 * Prints the Slack webhook field.
 	 */
 	public function field_slack(): void {
 		$url    = Settings::slack_webhook();

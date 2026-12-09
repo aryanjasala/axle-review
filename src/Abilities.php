@@ -60,7 +60,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Axle Review category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -77,7 +77,8 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the read-only list-notes, get-note-thread and
+	 * get-publish-readiness abilities.
 	 */
 	public function register_abilities(): void {
 		$note_schema = self::note_schema();
@@ -259,7 +260,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Schema of a note.
+	 * JSON schema of one note, as the abilities return it.
 	 *
 	 * @return array
 	 */
