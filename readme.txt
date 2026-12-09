@@ -20,6 +20,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 
 * Create links from the "Share for review" panel in the editor, under a draft in the posts list, or with WP-CLI.
 * Expiry from one hour to 30 days, a view limit (open once, a few times, or unlimited), an optional password, and an optional email lock ("Only this person can open it"): the reviewer gets a one-time code at that address, so a forwarded link is no use to anyone else.
+* A review-by date: the link shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder the day before.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
 * The link is shown once. Only a hash of it is stored.
@@ -144,11 +145,11 @@ Yes, per site. A network admin can pause review links on every site at once from
 
 == Screenshots ==
 
-1. The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link made in a dialog.
+1. The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog.
 2. A reviewer leaving a note on a block of the draft.
 3. Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments.
 4. The editor before publishing, with the gate holding back a post that has open notes.
-5. Dashboard > Notes > Review links: every link on the site, with the pause button.
+5. Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button.
 6. Settings > Writing > Review: the publish gate, link defaults and Slack.
 7. The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code".
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.

@@ -34,6 +34,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 ## Features
 
 - **Review links** from the editor's "Share for review" panel, the posts list or WP-CLI: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
+- **A review-by date** on a link: it shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder, with a new link, the day before
 - **Activity per link**: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or **pause every link** at once after a leak
 - **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
 - **Links die on their own** when the post is published, made private or trashed, and when the person who made them is deleted
@@ -91,7 +92,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="A reviewer leaving a note on a block of the draft"><br><sub>A reviewer leaving a note on a block of the draft</sub></td>
   </tr>
   <tr>
@@ -99,7 +100,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The editor before publishing, with the gate holding back a post that has open notes"><br><sub>The editor before publishing, with the gate holding back a post that has open notes</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with the pause button</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="Settings > Writing > Review: the publish gate, link defaults and Slack"><br><sub>Settings > Writing > Review: the publish gate, link defaults and Slack</sub></td>
   </tr>
 </table>
@@ -137,9 +138,10 @@ src/
 ├── Attacher.php          puts reviewer notes on their block
 ├── Gate.php              the publish gate
 ├── Alerts.php            email, digests and Slack
+├── Reminders.php         the one reminder before a review-by date
 ├── Lifecycle.php         what ends links, clean-up
 ├── Privacy.php           export, erase and policy text
-├── Abilities.php         abilities for agents
+├── Abilities.php         read-only abilities for agents
 ├── Frontend/ReviewView.php  the review page and its gates
 ├── Rest/                 guest and editor routes
 ├── Admin/                inbox, links, settings, profile, editor assets

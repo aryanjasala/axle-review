@@ -78,6 +78,60 @@ final class LinksTest extends ReviewTestCase {
 		$this->assertSame( 'axle_review_post_status', $links->create( array( 'post_id' => 42 ) )->get_error_code() );
 	}
 
+	public function test_a_review_by_date_is_the_end_of_that_day_in_the_site_time_zone(): void {
+		Functions\when( 'wp_timezone' )->justReturn( new \DateTimeZone( 'Asia/Kolkata' ) );
+		$now     = (int) gmmktime( 6, 0, 0, 12, 9, 2026 );
+		$expires = $now + 30 * DAY_IN_SECONDS;
+
+		// 12 December, 23:59:59 in India is 18:29:59 UTC.
+		$this->assertSame( (int) gmmktime( 18, 29, 59, 12, 12, 2026 ), Links::review_by_time( '2026-12-12', $expires, $now ) );
+		$this->assertSame( 0, Links::review_by_time( '', $expires, $now ) );
+		$this->assertSame( 'axle_review_bad_review_by', Links::review_by_time( '12/12/2026', $expires, $now )->get_error_code() );
+		$this->assertSame( 'axle_review_bad_review_by', Links::review_by_time( '2026-02-30', $expires, $now )->get_error_code() );
+		$this->assertSame( 'axle_review_review_by_past', Links::review_by_time( '2026-12-08', $expires, $now )->get_error_code() );
+		$this->assertSame( (int) gmmktime( 18, 29, 59, 12, 9, 2026 ), Links::review_by_time( '2026-12-09', $expires, $now ), 'Today is fine.' );
+
+		// After the link expires: refused. On the day it expires: the expiry time.
+		$short = $now + 2 * DAY_IN_SECONDS;
+		$this->assertSame( 'axle_review_review_by_late', Links::review_by_time( '2026-12-12', $short, $now )->get_error_code() );
+		$this->assertSame( $short, Links::review_by_time( '2026-12-11', $short, $now ) );
+	}
+
+	public function test_create_stores_the_review_by_time_or_refuses_it(): void {
+		Functions\when( 'wp_timezone' )->justReturn( new \DateTimeZone( 'UTC' ) );
+		$this->wpdb->rows[] = $this->link_row( array( 'id' => '1' ) );
+		$day                = gmdate( 'Y-m-d', time() + 3 * DAY_IN_SECONDS );
+
+		( new Links() )->create(
+			array(
+				'post_id'   => 42,
+				'expires'   => 7 * DAY_IN_SECONDS,
+				'review_by' => $day,
+			)
+		);
+		$this->assertSame( $day . ' 23:59:59', $this->wpdb->inserted['wp_axle_review_links'][0]['review_by'] );
+
+		$late = ( new Links() )->create(
+			array(
+				'post_id'   => 42,
+				'expires'   => DAY_IN_SECONDS,
+				'review_by' => gmdate( 'Y-m-d', time() + 5 * DAY_IN_SECONDS ),
+			)
+		);
+		$this->assertSame( 'axle_review_review_by_late', $late->get_error_code() );
+		$this->assertCount( 1, $this->wpdb->inserted['wp_axle_review_links'] );
+	}
+
+	public function test_a_link_is_overdue_after_its_date_until_it_is_answered(): void {
+		$link = Links::normalize( $this->link_row( array( 'review_by' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ) ) );
+		$this->assertTrue( Links::overdue( $link ) );
+
+		$this->assertFalse( Links::overdue( array_merge( $link, array( 'decision' => 'approved' ) ) ) );
+		$this->assertFalse( Links::overdue( array_merge( $link, array( 'status' => 'revoked' ) ) ) );
+		$this->assertFalse( Links::overdue( array_merge( $link, array( 'review_by' => gmdate( 'Y-m-d H:i:s', time() + 60 ) ) ) ) );
+		$this->assertFalse( Links::overdue( array_merge( $link, array( 'review_by' => '' ) ) ) );
+	}
+
 	public function test_dead_statuses_are_filterable(): void {
 		Filters\expectApplied( 'axle_review_kill_link_on_status' )->once()->with( array( 'publish', 'private', 'trash' ) )->andReturn( array( 'publish', '' ) );
 		$this->assertSame( array( 'publish' ), Links::dead_statuses() );

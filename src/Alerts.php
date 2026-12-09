@@ -52,7 +52,7 @@ final class Alerts implements Service {
 	 * Runs an email subject through its filter.
 	 *
 	 * @param string $subject Subject.
-	 * @param string $event   code, link, guest_note, reply or digest.
+	 * @param string $event   code, link, guest_note, reply, digest or reminder.
 	 * @param array  $context What the email is about.
 	 * @return string
 	 */
@@ -61,7 +61,7 @@ final class Alerts implements Service {
 		 * Filters the subject of an email Axle Review sends.
 		 *
 		 * @param string $subject Subject.
-		 * @param string $event   code, link, guest_note, reply or digest.
+		 * @param string $event   code, link, guest_note, reply, digest or reminder.
 		 * @param array  $context What the email is about (link, note, post, user, items).
 		 */
 		$filtered = (string) apply_filters( 'axle_review_email_subject', $subject, $event, $context );
@@ -72,7 +72,7 @@ final class Alerts implements Service {
 	 * Runs an email body through its filter.
 	 *
 	 * @param string $message Body.
-	 * @param string $event   code, link, guest_note, reply or digest.
+	 * @param string $event   code, link, guest_note, reply, digest or reminder.
 	 * @param array  $context What the email is about.
 	 * @return string
 	 */
@@ -81,7 +81,7 @@ final class Alerts implements Service {
 		 * Filters the body of an email Axle Review sends.
 		 *
 		 * @param string $message Plain text body.
-		 * @param string $event   code, link, guest_note, reply or digest.
+		 * @param string $event   code, link, guest_note, reply, digest or reminder.
 		 * @param array  $context What the email is about.
 		 */
 		$filtered = (string) apply_filters( 'axle_review_email_message', $message, $event, $context );

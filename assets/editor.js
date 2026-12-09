@@ -50,6 +50,7 @@
 		reply_seen: __( 'Saw replies', 'axle-review' ),
 		denied: __( 'Refused', 'axle-review' ),
 		decision: __( 'Answered', 'axle-review' ),
+		reminder: __( 'Reminder sent', 'axle-review' ),
 	};
 	const DECISION = {
 		approved: __( 'Approved', 'axle-review' ),
@@ -251,6 +252,16 @@
 			{ className: 'axle-rv-link axle-rv-link--' + link.status },
 			el( 'p', { className: 'axle-rv-link__head' }, el( 'strong', null, link.label || sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), link.id ) ), ' ', el( 'span', { className: 'axle-rv-link__status' }, STATUS[ link.status ] || link.status ) ),
 			el( 'p', { className: 'axle-rv-link__meta' }, [ views, notes, link.email ].filter( Boolean ).join( ', ' ) + ', ', el( Time, { iso: link.expires_at, format: expiry } ) ),
+			link.review_by_date &&
+				! link.decision &&
+				'revoked' !== link.status &&
+				el(
+					'p',
+					{ className: 'axle-rv-link__review-by' + ( link.overdue ? ' is-overdue' : '' ) },
+					link.overdue
+						? sprintf( /* translators: %s: a date. */ __( 'Overdue: review by %s', 'axle-review' ), link.review_by_date ) + ( link.last_opened_at ? '' : ', ' + __( 'never opened', 'axle-review' ) )
+						: sprintf( /* translators: %s: a date. */ __( 'Review by %s', 'axle-review' ), link.review_by_date )
+				),
 			el(
 				'p',
 				{ className: 'axle-rv-link__actions' },
@@ -271,6 +282,7 @@
 		const [ more, setMore ] = useState( false );
 		const [ label, setLabel ] = useState( '' );
 		const [ expires, setExpires ] = useState( String( defaults.expires ) );
+		const [ reviewBy, setReviewBy ] = useState( '' );
 		const [ views, setViews ] = useState( String( defaults.max_views ) );
 		const [ email, setEmail ] = useState( '' );
 		const [ password, setPassword ] = useState( '' );
@@ -295,11 +307,12 @@
 				path: '/axle-review/v1/links',
 				method: 'POST',
 				// One address: the link is locked to it, and the link is emailed to it.
-				data: { post: postId, label, expires: Number( expires ), max_views: Number( views ) || 0, email, password, allow_notes: allowNotes, share_notes: shareNotes, send_to: email },
+				data: { post: postId, label, expires: Number( expires ), review_by: reviewBy, max_views: Number( views ) || 0, email, password, allow_notes: allowNotes, share_notes: shareNotes, send_to: email },
 			} )
 				.then( ( result ) => {
 					setBusy( false );
 					setLabel( '' );
+					setReviewBy( '' );
 					setEmail( '' );
 					setPassword( '' );
 					close();
@@ -336,6 +349,7 @@
 						error && el( Notice, { status: 'error', isDismissible: false }, error ),
 						el( TextControl, { label: __( 'Label', 'axle-review' ), help: __( 'Who it is for, such as "Legal".', 'axle-review' ), value: label, onChange: setLabel, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 						el( SelectControl, { label: __( 'Expires after', 'axle-review' ), value: expires, options: choices, onChange: setExpires, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
+						el( TextControl, { label: __( 'Review by (optional)', 'axle-review' ), help: __( 'The link shows as overdue if there is no answer by then. With an email address (More options), the reviewer gets one reminder the day before.', 'axle-review' ), type: 'date', min: config.today, value: reviewBy, onChange: setReviewBy, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 						el( 'p', null, el( Button, { variant: 'link', onClick: () => setMore( ! more ), 'aria-expanded': more }, more ? __( 'Fewer options', 'axle-review' ) : __( 'More options', 'axle-review' ) ) ),
 						more &&
 							el(
@@ -812,6 +826,48 @@
 		return el( PluginDocumentSettingPanel, { name: 'axle-review-share', title: __( 'Share for review', 'axle-review' ), className: 'axle-rv-share' }, body );
 	}
 
+	/* Pre-publish: reviews that were asked for by a date and have no answer */
+
+	function ReviewByPanel() {
+		const postId = useSelect( ( store ) => store( 'core/editor' ).getCurrentPostId(), [] );
+		const [ links, setLinks ] = useState( [] );
+
+		useEffect( () => {
+			if ( ! config.canShare ) {
+				return;
+			}
+			apiFetch( { path: addQueryArgs( '/axle-review/v1/links', { post: postId } ) } )
+				.then( ( result ) => setLinks( ( result && result.links ) || [] ) )
+				.catch( () => setLinks( [] ) );
+		}, [ postId ] );
+
+		const waiting = links.filter( ( link ) => link.review_by_date && ! link.decision && 'revoked' !== link.status );
+		if ( ! waiting.length ) {
+			return null;
+		}
+
+		return el(
+			PluginPrePublishPanel,
+			{ title: __( 'Reviews not answered', 'axle-review' ), initialOpen: waiting.some( ( link ) => link.overdue ), className: 'axle-rv-review-by-panel' },
+			el(
+				'ul',
+				{ className: 'axle-rv-review-by-list' },
+				waiting.map( ( link ) =>
+					el(
+						'li',
+						{ key: link.id },
+						el( 'strong', null, link.label || sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), link.id ) ),
+						': ',
+						[
+							link.overdue ? sprintf( /* translators: %s: a date. */ __( 'overdue, review by %s', 'axle-review' ), link.review_by_date ) : sprintf( /* translators: %s: a date. */ __( 'review by %s', 'axle-review' ), link.review_by_date ),
+							link.last_opened_at ? __( 'opened, no answer yet', 'axle-review' ) : __( 'never opened', 'axle-review' ),
+						].join( ', ' )
+					)
+				)
+			)
+		);
+	}
+
 	/* Pre-publish: open notes */
 
 	function GatePanel() {
@@ -878,7 +934,7 @@
 	}
 
 	function Root() {
-		return el( Fragment, null, PluginDocumentSettingPanel && el( SharePanel ), PluginPrePublishPanel && el( GatePanel ) );
+		return el( Fragment, null, PluginDocumentSettingPanel && el( SharePanel ), PluginPrePublishPanel && el( GatePanel ), PluginPrePublishPanel && el( ReviewByPanel ) );
 	}
 
 	registerPlugin( 'axle-review', { render: Root, icon: null } );

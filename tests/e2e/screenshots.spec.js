@@ -1,7 +1,7 @@
 // Regenerates .wordpress-org/screenshot-N.png (readme.txt "== Screenshots ==" and README.md).
 // Run on demand: npm run screenshots
 const fs = require( 'fs' );
-const { test, expect, wp, openEditor } = require( './utils' );
+const { test, expect, wp, wpEval, openEditor } = require( './utils' );
 const { STORAGE_STATE } = require( './utils/config' );
 const { prepareSite, shot } = require( './utils/media' );
 const { seedReview, unseedReview, seedWorkingCopy } = require( './seed' );
@@ -41,6 +41,7 @@ test.describe( 'Screenshots', () => {
 		await page.getByRole( 'button', { name: 'Create a review link' } ).click();
 		const dialog = page.getByRole( 'dialog', { name: 'Create a review link' } );
 		await dialog.getByLabel( 'Label' ).fill( 'Agency' );
+		await dialog.getByLabel( 'Review by (optional)' ).fill( wpEval( 'echo wp_date( "Y-m-d", time() + 3 * DAY_IN_SECONDS );' ) );
 		await dialog.getByRole( 'button', { name: 'More options' } ).click();
 		await dialog.getByLabel( 'Opens' ).selectOption( '1' );
 		await dialog.getByRole( 'button', { name: 'Create link' } ).click();
@@ -82,6 +83,9 @@ test.describe( 'Screenshots', () => {
 	} );
 
 	test( '5: Dashboard > Notes > Review links', async () => {
+		// Legal has two days left; the founder's review is overdue and was never opened.
+		wp( 'db', 'query', "UPDATE wp_axle_review_links SET review_by = DATE_ADD( UTC_TIMESTAMP(), INTERVAL 2 DAY ) WHERE label = 'Legal review'" );
+		wp( 'db', 'query', "UPDATE wp_axle_review_links SET review_by = DATE_SUB( UTC_TIMESTAMP(), INTERVAL 5 HOUR ) WHERE label = 'Founder' AND decision = ''" );
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
 		await expect( page.locator( '.axle-rv-links tbody tr' ).first() ).toBeVisible();
 		await shot( page, 5 );
