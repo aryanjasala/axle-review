@@ -176,13 +176,40 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Label and row actions.
+	 * Label. Row actions come from handle_row_actions(), with core's one
+	 * "Show more details" button.
 	 *
 	 * @param array $item Link.
 	 * @return string
 	 */
 	protected function column_label( $item ): string {
-		$label   = '' === $item['label'] ? sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), (int) $item['id'] ) : $item['label'];
+		return '<strong>' . esc_html( $this->label( $item ) ) . '</strong>';
+	}
+
+	/**
+	 * The label a link shows, or "Link 12" when it has none.
+	 *
+	 * @param array $item Link.
+	 * @return string
+	 */
+	private function label( array $item ): string {
+		return '' === $item['label'] ? sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), (int) $item['id'] ) : $item['label'];
+	}
+
+	/**
+	 * Row actions under the label, printed once per row.
+	 *
+	 * @param array  $item        Link.
+	 * @param string $column_name Column.
+	 * @param string $primary     Primary column.
+	 * @return string
+	 */
+	protected function handle_row_actions( $item, $column_name, $primary ) {
+		if ( $column_name !== $primary ) {
+			return '';
+		}
+
+		$label   = $this->label( $item );
 		$actions = array(
 			'activity' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( LinksPage::url( array( 'activity' => (int) $item['id'] ) ) ), esc_html__( 'Activity', 'axle-review' ) ),
 		);
@@ -226,7 +253,7 @@ final class LinksTable extends \WP_List_Table {
 			);
 		}
 
-		return '<strong>' . esc_html( $label ) . '</strong>' . $this->row_actions( $actions );
+		return $this->row_actions( $actions );
 	}
 
 	/**

@@ -177,8 +177,9 @@ final class NotesTable extends \WP_List_Table {
 		$text    = wp_trim_words( html_entity_decode( wp_strip_all_tags( (string) $item->comment_content ), ENT_QUOTES, 'UTF-8' ), 40 );
 		$resolve = '1' !== (string) $item->comment_approved && 0 === (int) $item->comment_parent;
 		$reopen  = '1' === (string) $item->comment_approved && 0 === (int) $item->comment_parent;
+		// Keys become class names, so none is one of core's.
 		$actions = array(
-			'edit' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::editor_url( $item ) ), esc_html__( 'Open in editor', 'axle-review' ) ),
+			'open_in_editor' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::editor_url( $item ) ), esc_html__( 'Open in editor', 'axle-review' ) ),
 		);
 		if ( $resolve ) {
 			$actions['resolve'] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::action_url( 'resolve', $id ) ), esc_html__( 'Resolve', 'axle-review' ) );
@@ -204,6 +205,19 @@ final class NotesTable extends \WP_List_Table {
 		}
 
 		return sprintf( '<p class="axr-note-text">%1$s%2$s</p>', $badge, esc_html( $text ) ) . $this->row_actions( $actions ) . $reply; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $badge is built from escaped parts.
+	}
+
+	/**
+	 * The note column prints its row actions itself, so the inline reply can
+	 * follow them; core's own toggle would be a second one.
+	 *
+	 * @param \WP_Comment $item        Note.
+	 * @param string      $column_name Column.
+	 * @param string      $primary     Primary column.
+	 * @return string
+	 */
+	protected function handle_row_actions( $item, $column_name, $primary ) {
+		return '';
 	}
 
 	/**

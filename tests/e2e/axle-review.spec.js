@@ -1057,7 +1057,7 @@ test.describe( 'Axle Review', () => {
 		createLink( postId, [ '--label=First' ] );
 		await page.reload();
 		await expect( steps.locator( '.axle-step' ).first() ).toContainText( 'Done' );
-		await steps.getByRole( 'link', { name: 'Hide this card' } ).click();
+		await steps.getByRole( 'link', { name: 'Dismiss this card' } ).click();
 		await expect( page.locator( '.axr-steps' ) ).toHaveCount( 0 );
 		expect( wp( 'user', 'meta', 'get', '1', 'axle_review_steps_dismissed' ) ).toBe( '1' );
 		wp( 'user', 'meta', 'delete', '1', 'axle_review_steps_dismissed' );
