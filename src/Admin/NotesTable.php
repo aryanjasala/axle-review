@@ -159,7 +159,7 @@ final class NotesTable extends \WP_List_Table {
 	 */
 	protected function column_cb( $item ): string {
 		return sprintf(
-			'<label class="screen-reader-text" for="axr-note-%1$d">%2$s</label><input type="checkbox" id="axr-note-%1$d" name="notes[]" value="%1$d">',
+			'<label class="screen-reader-text" for="axle-rv-note-%1$d">%2$s</label><input type="checkbox" id="axle-rv-note-%1$d" name="notes[]" value="%1$d">',
 			(int) $item->comment_ID,
 			/* translators: %d: note ID. */
 			esc_html( sprintf( __( 'Select note %d', 'axle-review' ), (int) $item->comment_ID ) )
@@ -190,7 +190,7 @@ final class NotesTable extends \WP_List_Table {
 
 		$thread = (int) $item->comment_parent ? (int) $item->comment_parent : $id;
 		$reply  = sprintf(
-			'<details class="axr-reply"><summary>%1$s</summary><label for="axr-reply-text-%2$d" class="screen-reader-text">%3$s</label><textarea id="axr-reply-text-%2$d" name="text" rows="3" form="axr-reply-form-%2$d" required></textarea><button type="submit" class="button button-small" form="axr-reply-form-%2$d">%4$s</button></details>',
+			'<details class="axle-rv-reply"><summary>%1$s</summary><label for="axle-rv-reply-text-%2$d" class="screen-reader-text">%3$s</label><textarea id="axle-rv-reply-text-%2$d" name="text" rows="3" form="axle-rv-reply-form-%2$d" required></textarea><button type="submit" class="button button-small" form="axle-rv-reply-form-%2$d">%4$s</button></details>',
 			esc_html__( 'Reply', 'axle-review' ),
 			$thread,
 			esc_html__( 'Your reply', 'axle-review' ),
@@ -201,10 +201,10 @@ final class NotesTable extends \WP_List_Table {
 		$badge = '';
 		if ( Notes::is_decision( $item ) ) {
 			$approved = Approvals::APPROVED === (string) get_comment_meta( $id, '_axr_decision', true );
-			$badge    = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span> ', $approved ? 'good' : 'warning', esc_html( Approvals::label( $approved ? Approvals::APPROVED : Approvals::CHANGES_REQUESTED ) ) );
+			$badge    = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span> ', esc_attr( $approved ? 'good' : 'warning' ), esc_html( Approvals::label( $approved ? Approvals::APPROVED : Approvals::CHANGES_REQUESTED ) ) );
 		}
 
-		return sprintf( '<p class="axr-note-text">%1$s%2$s</p>', $badge, esc_html( $text ) ) . $this->row_actions( $actions ) . $reply; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $badge is built from escaped parts.
+		return '<p class="axle-rv-note-text">' . $badge . esc_html( $text ) . '</p>' . $this->row_actions( $actions ) . $reply;
 	}
 
 	/**

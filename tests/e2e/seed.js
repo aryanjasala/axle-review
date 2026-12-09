@@ -34,7 +34,7 @@ function removeFixture() {
 function clearReview() {
 	sql( 'TRUNCATE TABLE wp_axle_review_links' );
 	sql( 'TRUNCATE TABLE wp_axle_review_events' );
-	for ( const name of [ 'axle_review_settings', 'axle_review_paused', 'axle_review_slack', 'axle_review_slack_status', 'axle_review_cache_warning', 'axr_fixture_mail', 'axr_fixture_no_revisions' ] ) {
+	for ( const name of [ 'axle_review_settings', 'axle_review_paused', 'axle_review_slack', 'axle_review_slack_status', 'axle_review_cache_warning', 'axle_rv_fixture_mail', 'axle_rv_fixture_no_revisions' ] ) {
 		try {
 			wp( 'option', 'delete', name );
 		} catch ( error ) {
@@ -87,7 +87,7 @@ async function guestNote( browser, url, note ) {
 	await page.goto( url );
 	const result = await page.evaluate( async ( input ) => {
 		const config = window.axleReviewGuest;
-		const block = input.path ? document.querySelector( `[data-axr-block="${ input.path }"]` ) : null;
+		const block = input.path ? document.querySelector( `[data-axle-rv-block="${ input.path }"]` ) : null;
 		const response = await window.fetch( config.root + 'notes', {
 			method: 'POST',
 			credentials: 'same-origin',
@@ -97,8 +97,8 @@ async function guestNote( browser, url, note ) {
 				text: input.text,
 				name: input.name || 'Priya Nair',
 				path: input.path || '',
-				hash: block ? block.getAttribute( 'data-axr-hash' ) : '',
-				block: block ? block.getAttribute( 'data-axr-name' ) : '',
+				hash: block ? block.getAttribute( 'data-axle-rv-hash' ) : '',
+				block: block ? block.getAttribute( 'data-axle-rv-name' ) : '',
 				quote: input.quote || '',
 				parent: input.parent || 0,
 				render: config.render,
@@ -113,7 +113,7 @@ async function guestNote( browser, url, note ) {
 /** The emails the fixture caught. */
 function mail() {
 	try {
-		return JSON.parse( wp( 'option', 'get', 'axr_fixture_mail', '--format=json' ) );
+		return JSON.parse( wp( 'option', 'get', 'axle_rv_fixture_mail', '--format=json' ) );
 	} catch ( error ) {
 		return [];
 	}
@@ -255,7 +255,7 @@ function seedReturning( noRevisions = false ) {
 	clearReview();
 	removePosts();
 	if ( noRevisions ) {
-		wp( 'option', 'update', 'axr_fixture_no_revisions', '1' );
+		wp( 'option', 'update', 'axle_rv_fixture_no_revisions', '1' );
 	}
 	const post = createDraft( 'Spring menu announcement' );
 	const link = createLink( post, [ '--label=Screen' ] );

@@ -35,7 +35,7 @@ The page shows the draft and nothing else about the site. There is no admin bar,
 
 The toolbar has **Leave a note**, **View notes I left**, **Approve** and **Request changes** (see Sign-off below). In note mode every block of the post is outlined: click one, or Tab to it and press Enter, to open the note popover. Escape closes the popover, then leaves note mode. Text selected in the block travels with the note as a quote. The reviewer's name is kept for the browser session.
 
-The review render marks each block of the post with `data-axr-block` (its path), `data-axr-hash` (a fingerprint of its name and text) and `data-axr-name` (the block name), using `WP_HTML_Tag_Processor` on the block's first tag.
+The review render marks each block of the post with `data-axle-rv-block` (its path), `data-axle-rv-hash` (a fingerprint of its name and text) and `data-axle-rv-name` (the block name), using `WP_HTML_Tag_Processor` on the block's first tag.
 
 ## Sign-off
 
@@ -98,7 +98,7 @@ A copy cannot be published directly: a save that sets `publish` or `future` stay
 
 If the live post was edited after the copy was made, publishing asks first (`axle_review_live_changed`, HTTP 409). Repeat with `overwrite` (the editor shows a confirm step) and those edits are replaced; they stay in the Undo. Only one merge runs at a time for a post.
 
-**Undo that change** (editor panel on the live post, `POST /changes/undo`, `wp axle-review change undo <post>`, the `undo-change` ability) puts back the title, content, excerpt and meta from before the merge. Notes stay where they are. If the post was edited since the merge, Undo asks first (`axle_review_undo_edited`). **Discard this copy** deletes the copy without touching the live post.
+**Undo that change** (editor panel on the live post, `POST /changes/undo`, `wp axle-review change undo <post>`) puts back the title, content, excerpt and meta from before the merge. Notes stay where they are. If the post was edited since the merge, Undo asks first (`axle_review_undo_edited`). **Discard this copy** deletes the copy without touching the live post.
 
 Who may do what is checked on the post each action touches: asking for review needs the share capability on the live post and the post type's `create_posts`; publishing needs `edit_post` on the copy and the live post and the type's `publish_posts`; discarding needs `delete_post` on the copy; undoing needs `edit_post` on the live post and `publish_posts`. A person who cannot edit a post is not told its title. Terms stay with the live post unless `axle_review_change_merge_terms` returns true.
 
@@ -233,7 +233,7 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_guest_note_created` | `( WP_Comment $note, array $link )` after a reviewer note or reply was saved |
 | `axle_review_guest_note_attached` | `( WP_Comment $note, array $attached )` after it went on its block: `path`, `orphan` |
 | `axle_review_guest_note_orphaned` | `( WP_Comment $note, array $anchor )` when its block was gone |
-| `axle_review_note_resolved` | `( WP_Comment $note, int $user_id )` after a resolve from the inbox, an ability or WP-CLI |
+| `axle_review_note_resolved` | `( WP_Comment $note, int $user_id )` after a resolve from the inbox or WP-CLI |
 | `axle_review_note_reopened` | `( WP_Comment $note, int $user_id )` after a reopen from the same places |
 | `axle_review_gate_blocked` | `( WP_Post $post, WP_Comment[] $notes, string $to )` when open notes held publishing back |
 | `axle_review_approved` | `( array $link, WP_Post $post, string $previous )` after a reviewer approved. `$previous` is their earlier answer, empty for the first |
@@ -265,29 +265,18 @@ Read when used, so scripts that load later can hook in.
 | `axleReview.noteAttachedInEditor` | action | editor | `( { id, clientId } )` after a reviewer note was put on its block in an open editor |
 
 ```js
-wp.hooks.addFilter( 'axleReview.blockSelector', 'my-site', () => '[data-axr-name="core/paragraph"], [data-axr-name="core/image"]' );
+wp.hooks.addFilter( 'axleReview.blockSelector', 'my-site', () => '[data-axle-rv-name="core/paragraph"], [data-axle-rv-name="core/image"]' );
 ```
 
 ## Abilities
 
-On WordPress 6.9 and later Axle Review registers [abilities](https://developer.wordpress.org/apis/abilities/) in the `axle-review` category, for AI agents through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through `/wp-abilities/v1/`. Each is marked public. They check the same capabilities as the screens. No ability pauses links, changes settings, publishes past the gate (publishing a change obeys the gate) or approves a draft: only a reviewer can approve, through their own link.
+On WordPress 6.9 and later Axle Review registers read-only [abilities](https://developer.wordpress.org/apis/abilities/) in the `axle-review` category, for AI agents through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through `/wp-abilities/v1/`. Each is marked public and read-only, and checks the same capabilities as the screens. No ability changes anything: notes, review links and changes to live pages are worked in wp-admin and with WP-CLI. No ability returns review links or a reviewer's email address, and only a reviewer can approve, through their own link.
 
 | Ability | Does | Needs |
 | --- | --- | --- |
-| `axle-review/list-notes` | Read-only. Notes with `status` (unresolved, resolved, all), `post`, `post_type`, `mentions` (user ID, 7.1+), `guests`, `since`, `page`, `per_page` | the inbox capability; rows filtered by `edit_post` |
-| `axle-review/get-note-thread` | Read-only. `id`: the note, replies, the block it is on (name, path, text) and the resolve/reopen history | `edit_post` on its post |
-| `axle-review/add-note` | `post`, `text`, and `block` (a path such as `2` or `2.0`) or `match` (text the block contains), or `reply_to`. `mentions` (user IDs) writes core mention chips on 7.1+. The note is by the current user | `edit_post` |
-| `axle-review/resolve-note` | Idempotent. `id` | `edit_post` on its post |
-| `axle-review/reopen-note` | Idempotent. `id` | `edit_post` on its post |
-| `axle-review/get-publish-readiness` | Read-only. `post`: open notes, missing approvals, and whether the gate would hold it back | `edit_post` |
-| `axle-review/get-review-state` | Read-only. `post`: each reviewer's decision, name, comment and time, whether it is out of date, and which blocks changed since | `edit_post` |
-| `axle-review/list-review-links` | Read-only. `post`, `status` | the inbox capability; rows filtered by the share capability |
-| `axle-review/create-review-link` | `post`, `label`, `expires`, `max_views`, `email`, `allow_notes`. Returns the URL once | the share capability on the post |
-| `axle-review/revoke-review-link` | Destructive, idempotent. `id` | the share capability on the link's post |
-| `axle-review/request-change-review` | `post`: makes a working copy of a published post. Not destructive | `edit_post` on the live post (the share capability) and the type's `create_posts` |
-| `axle-review/publish-change` | Destructive, not idempotent. `post` (the copy), `overwrite`: merges the copy into the live post after the gate. The old version is kept for the undo | `edit_post` on both posts and the type's `publish_posts` |
-| `axle-review/discard-change` | Destructive, idempotent. `post` (the copy): deletes it and its links | `delete_post` on the copy |
-| `axle-review/undo-change` | Destructive. `post` (the live post), `overwrite`: puts back what was there before the last published change | `edit_post` and the type's `publish_posts` |
+| `axle-review/list-notes` | Notes with `status` (unresolved, resolved, all), `post`, `post_type`, `mentions` (user ID, 7.1+), `guests`, `since`, `page`, `per_page` | the inbox capability; rows filtered by `edit_post` |
+| `axle-review/get-note-thread` | `id`: the note, replies, the block it is on (name, path, text) and the resolve/reopen history | `edit_post` on its post |
+| `axle-review/get-publish-readiness` | `post`: open notes, missing approvals, and whether the gate would hold it back | `edit_post` |
 
 ## REST routes
 

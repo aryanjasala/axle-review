@@ -55,7 +55,7 @@ test.describe( 'Review a change to a live page', () => {
 		wp( 'post', 'update', String( copy ), '--post_status=publish' );
 		expect( post( copy ).status ).toBe( 'draft' );
 
-		const client = await appPasswordClient( 'admin', 'axr-copy' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-copy' );
 		const refused = await client.call( 'POST', `/wp/v2/pages/${ copy }`, { status: 'publish' } );
 		expect( refused.status ).toBe( 409 );
 		expect( refused.body.code ).toBe( 'axle_review_change_use_merge' );
@@ -69,10 +69,10 @@ test.describe( 'Review a change to a live page', () => {
 		const { context, page } = await guest( browser );
 		await page.goto( link.url );
 		await expect( page.getByRole( 'heading', { name: 'Pricing' } ).first() ).toBeVisible();
-		await expect( page.locator( '#axr-changes' ) ).toContainText( '1 change from the live page' );
-		await expect( page.locator( '.axr-changed' ) ).toHaveCount( 1 );
-		await page.locator( '.axr-before__toggle' ).click();
-		await expect( page.locator( '.axr-before' ) ).toContainText( '12 dollars' );
+		await expect( page.locator( '#axle-rv-changes' ) ).toContainText( '1 change from the live page' );
+		await expect( page.locator( '.axle-rv-changed' ) ).toHaveCount( 1 );
+		await page.locator( '.axle-rv-before__toggle' ).click();
+		await expect( page.locator( '.axle-rv-before' ) ).toContainText( '12 dollars' );
 		await expect( page.getByText( '15 dollars' ) ).toBeVisible();
 		await context.close();
 		expect( copy ).toBeGreaterThan( 0 );
@@ -170,7 +170,7 @@ test.describe( 'Review a change to a live page', () => {
 		expect( php( `wp_set_current_user( 1 ); echo AryanX\\Axle\\Review\\Changes::can_publish( ${ copy } ) ? 'yes' : 'no';` ) ).toBe( 'yes' );
 
 		// And over REST, as that author.
-		const client = await appPasswordClient( 'arjun', 'axr-arjun' );
+		const client = await appPasswordClient( 'arjun', 'axle-rv-arjun' );
 		const refused = await client.call( 'POST', '/axle-review/v1/changes/publish', { post: copy } );
 		expect( refused.status ).toBe( 403 );
 		const state = await client.call( 'GET', `/axle-review/v1/changes?post=${ copy }` );
@@ -180,28 +180,18 @@ test.describe( 'Review a change to a live page', () => {
 		await client.dispose();
 	} );
 
-	test( 'the abilities request, publish, discard and undo a change', async () => {
+	test( 'no ability changes a live page, and WP-CLI discards a change', async () => {
 		const { post: live } = seedLivePost();
-		const client = await appPasswordClient( 'admin', 'axr-abilities' );
-		const run = ( name, input ) => client.call( 'POST', `/wp-abilities/v1/abilities/axle-review/${ name }/run`, { input } );
-
-		const made = await run( 'request-change-review', { post: live } );
-		expect( made.status ).toBe( 200 );
-		const copy = made.body.copy;
-		// Destructive and idempotent abilities run with DELETE.
-		const discard = ( id ) => client.call( 'DELETE', `/wp-abilities/v1/abilities/axle-review/discard-change/run?input[post]=${ id }` );
-		const discarded = await discard( copy );
-		expect( discarded.body.discarded ).toBe( true );
-		expect( post( copy ) ).toBeNull();
-		expect( ( await discard( copy ) ).body.discarded ).toBe( false );
-
-		const again = await run( 'request-change-review', { post: live } );
-		editPost( again.body.copy, '12 dollars', '19 dollars' );
-		expect( ( await run( 'publish-change', { post: again.body.copy } ) ).body.original ).toBe( live );
-		expect( post( live ).content ).toContain( '19 dollars' );
-		expect( ( await run( 'undo-change', { post: live } ) ).body.undone ).toBe( true );
-		expect( post( live ).content ).toContain( '12 dollars' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-abilities' );
+		const listing = await client.call( 'GET', '/wp-abilities/v1/abilities?per_page=100' );
+		const names = listing.body.filter( ( item ) => item.name.startsWith( 'axle-review/' ) ).map( ( item ) => item.name );
+		expect( names.filter( ( name ) => /change/.test( name ) ) ).toEqual( [] );
 		await client.dispose();
+
+		const copy = Number( wp( 'axle-review', 'change', 'request', String( live ), '--porcelain', '--user=admin' ) );
+		wp( 'axle-review', 'change', 'discard', String( copy ), '--user=admin' );
+		expect( post( copy ) ).toBeNull();
+		expect( post( live ).status ).toBe( 'publish' );
 	} );
 
 	test( 'the editor asks for review of a change, publishes it and keeps the page address', async ( { page } ) => {
@@ -271,7 +261,7 @@ test.describe( 'Round 3 fixes', () => {
 		pending.length = 0;
 		await openEditor( page, s.menu );
 		await openSharePanel( page );
-		await expect( page.locator( '.axr-link' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-rv-link' ).first() ).toBeVisible();
 		await page.clock.runFor( 65_000 );
 		await page.waitForTimeout( 500 );
 		expect( pending.length ).toBeGreaterThanOrEqual( 3 );
@@ -288,9 +278,9 @@ test.describe( 'Round 3 fixes', () => {
 		const s = await seedReview();
 		await openEditor( page, s.menu );
 		await openSharePanel( page );
-		const meta = page.locator( '.axr-link__meta' ).first();
+		const meta = page.locator( '.axle-rv-link__meta' ).first();
 		await expect( meta ).toContainText( /expires in \d+ days?/ );
-		await expect( page.locator( '.axr-share' ) ).not.toContainText( 'Just now' );
+		await expect( page.locator( '.axle-rv-share' ) ).not.toContainText( 'Just now' );
 	} );
 
 	test( 'a second code request does not kill the first, and a forwarded link cannot lock the reviewer out', async ( { browser } ) => {
@@ -336,7 +326,7 @@ test.describe( 'Round 3 fixes', () => {
 		const draft = Number( wp( 'post', 'create', '--post_title=Legal', `--post_content=${ blocks() }`, '--post_status=draft', '--post_author=1', '--porcelain' ) );
 		const locked = createLink( draft, [ '--email=legal@example.com', '--label=Legal review' ] );
 		const { context, page } = await guest( browser );
-		await page.goto( `${ locked.path }&axr_sent=1` );
+		await page.goto( `${ locked.path }&axle_rv_sent=1` );
 		for ( let i = 0; i < 5; i++ ) {
 			await page.getByLabel( 'Code' ).fill( '000000' );
 			await page.getByRole( 'button', { name: 'Open the page' } ).click();

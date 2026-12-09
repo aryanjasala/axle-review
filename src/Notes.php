@@ -265,7 +265,7 @@ final class Notes {
 
 		if ( $resolve ) {
 			/**
-			 * Fires after a note was resolved from the inbox, an ability or WP-CLI.
+			 * Fires after a note was resolved from the inbox or WP-CLI.
 			 *
 			 * @param \WP_Comment $note    The note.
 			 * @param int         $user_id Who resolved it.
@@ -273,7 +273,7 @@ final class Notes {
 			do_action( 'axle_review_note_resolved', $note, $user_id );
 		} else {
 			/**
-			 * Fires after a note was reopened from the inbox, an ability or WP-CLI.
+			 * Fires after a note was reopened from the inbox or WP-CLI.
 			 *
 			 * @param \WP_Comment $note    The note.
 			 * @param int         $user_id Who reopened it.
@@ -330,6 +330,110 @@ final class Notes {
 		}
 
 		return (int) $id;
+	}
+
+	/**
+	 * Adds a note as a user on a block, found by its path ("2" is the third
+	 * top-level block, "2.0" its first inner block) or by text it contains, or
+	 * a reply to a thread. For WP-CLI, which checks no capability.
+	 *
+	 * @param array $input   post, text, and block, match, reply_to or mentions (user IDs, 7.1+).
+	 * @param int   $user_id Author.
+	 * @return array|\WP_Error The note and the block path it is on.
+	 */
+	public function add_on_block( array $input, int $user_id ) {
+		$post_id = (int) ( $input['post'] ?? 0 );
+		$post    = get_post( $post_id );
+		if ( ! $post || ! in_array( $post->post_type, Settings::post_types(), true ) ) {
+			return new \WP_Error( 'axle_review_post_type', __( 'Notes are not available for this post.', 'axle-review' ) );
+		}
+
+		$content = esc_html( (string) ( $input['text'] ?? '' ) );
+		if ( ! empty( $input['mentions'] ) && self::has_mentions() ) {
+			$chips = array();
+			foreach ( (array) $input['mentions'] as $mentioned ) {
+				$user = get_userdata( (int) $mentioned );
+				if ( $user && user_can( $user, 'edit_post', $post_id ) ) {
+					$chips[] = self::mention( $user );
+				}
+			}
+			if ( $chips ) {
+				$content = implode( ' ', $chips ) . ' ' . $content;
+			}
+		}
+
+		$parent = (int) ( $input['reply_to'] ?? 0 );
+		if ( $parent ) {
+			$root = self::get( $parent );
+			if ( ! $root || (int) $root->comment_post_ID !== $post_id ) {
+				return new \WP_Error( 'axle_review_no_note', __( 'That thread is not on this post.', 'axle-review' ) );
+			}
+			$parent = (int) $root->comment_parent ? (int) $root->comment_parent : $parent;
+		}
+
+		$path   = null;
+		$blocks = parse_blocks( (string) $post->post_content );
+		if ( ! $parent ) {
+			$path = self::find_block( $blocks, $input );
+			if ( null === $path ) {
+				return new \WP_Error( 'axle_review_no_block', __( 'No block matches that path or text.', 'axle-review' ) );
+			}
+			if ( ! Anchor::can_take( (array) Anchor::at( $blocks, $path ), Anchor::shape() ) ) {
+				return new \WP_Error( 'axle_review_block_taken', __( 'That block already has a note, and this WordPress allows one note per block. Reply to that note instead.', 'axle-review' ) );
+			}
+		}
+
+		$id = $this->add_user_note( $post_id, $user_id, $content, $parent );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+
+		if ( null !== $path ) {
+			$changed = Anchor::add_note_id( $blocks, $path, $id, Anchor::shape() );
+			if ( null !== $changed ) {
+				wp_update_post(
+					wp_slash(
+						array(
+							'ID'           => $post_id,
+							'post_content' => serialize_blocks( $changed ),
+						)
+					)
+				);
+			}
+		}
+
+		$note = self::get( $id );
+
+		return array(
+			'note'  => $note ? self::to_array( $note ) : array(),
+			'block' => $path,
+		);
+	}
+
+	/**
+	 * The block for add_on_block(): by path, else the first whose text has the match.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @param array $input  Input.
+	 * @return string|null
+	 */
+	private static function find_block( array $blocks, array $input ): ?string {
+		if ( isset( $input['block'] ) && '' !== (string) $input['block'] ) {
+			return Anchor::at( $blocks, (string) $input['block'] ) ? (string) $input['block'] : null;
+		}
+
+		$match = trim( (string) ( $input['match'] ?? '' ) );
+		$found = null;
+		Anchor::walk(
+			$blocks,
+			static function ( $block, $path ) use ( $match, &$found ) {
+				if ( null === $found && ( '' === $match || false !== mb_stripos( Anchor::text( $block ), $match ) ) && ( '' !== $match || '' !== Anchor::text( $block ) ) ) {
+					$found = $path;
+				}
+			}
+		);
+
+		return $found;
 	}
 
 	/**
@@ -569,12 +673,12 @@ final class Notes {
 		} elseif ( $own && ! isset( $query['post_author__in'] ) ) {
 			// Two rules in one query: reader_clauses() writes them. The cache domain keeps
 			// one reader's cached result from being served to another.
-			$query['axr_reader']   = array(
+			$query['axle_rv_reader'] = array(
 				'all'  => $all,
 				'own'  => $own,
 				'user' => $user,
 			);
-			$query['cache_domain'] = 'axle_review_' . md5( (string) wp_json_encode( $query['axr_reader'] ) );
+			$query['cache_domain']   = 'axle_review_' . md5( (string) wp_json_encode( $query['axle_rv_reader'] ) );
 		}
 
 		return $query;
@@ -590,7 +694,7 @@ final class Notes {
 	 * @return mixed
 	 */
 	public static function reader_clauses( $clauses, $query ) {
-		$reader = is_object( $query ) && isset( $query->query_vars['axr_reader'] ) ? $query->query_vars['axr_reader'] : null;
+		$reader = is_object( $query ) && isset( $query->query_vars['axle_rv_reader'] ) ? $query->query_vars['axle_rv_reader'] : null;
 		if ( ! is_array( $clauses ) || ! is_array( $reader ) || empty( $reader['all'] ) || empty( $reader['own'] ) ) {
 			return $clauses;
 		}

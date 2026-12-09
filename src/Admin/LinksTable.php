@@ -168,7 +168,7 @@ final class LinksTable extends \WP_List_Table {
 	 */
 	protected function column_cb( $item ): string {
 		return sprintf(
-			'<label class="screen-reader-text" for="axr-link-%1$d">%2$s</label><input type="checkbox" id="axr-link-%1$d" name="links[]" value="%1$d">',
+			'<label class="screen-reader-text" for="axle-rv-link-%1$d">%2$s</label><input type="checkbox" id="axle-rv-link-%1$d" name="links[]" value="%1$d">',
 			(int) $item['id'],
 			/* translators: %d: link ID. */
 			esc_html( sprintf( __( 'Select link %d', 'axle-review' ), (int) $item['id'] ) )
@@ -233,7 +233,7 @@ final class LinksTable extends \WP_List_Table {
 		}
 		if ( 'revoked' !== $item['status'] ) {
 			$actions['revoke'] = sprintf(
-				'<a href="%1$s" class="submitdelete" data-axr-confirm="%3$s" data-axr-confirm-label="%4$s">%2$s</a>',
+				'<a href="%1$s" class="submitdelete" data-axle-rv-confirm="%3$s" data-axle-rv-confirm-label="%4$s">%2$s</a>',
 				esc_url(
 					wp_nonce_url(
 						add_query_arg(
@@ -357,7 +357,7 @@ final class LinksTable extends \WP_List_Table {
 			$out .= '<br><span class="axle-muted">' . esc_html( $approved ? __( 'Edited since approval', 'axle-review' ) : __( 'Edited since', 'axle-review' ) ) . '</span>';
 		}
 		if ( '' !== $item['reviewer_name'] ) {
-			$out .= '<br>' . esc_html( (string) $item['reviewer_name'] ) . ', ' . AxleUi::relative_time( (int) strtotime( (string) $item['decided_at'] . ' UTC' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+			$out .= '<br>' . esc_html( (string) $item['reviewer_name'] ) . ', ' . wp_kses( AxleUi::relative_time( (int) strtotime( (string) $item['decided_at'] . ' UTC' ) ), Html::allowed() );
 		}
 
 		return $out;

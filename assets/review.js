@@ -2,7 +2,7 @@
  * Axle Review: the reviewer's bar, note form and notes sidebar on a review page.
  *
  * Plain JavaScript, no framework: it runs on the theme's front end. Everything
- * it draws lives in one #axr-root element, styled to look like WordPress's own
+ * it draws lives in one #axle-rv-root element, styled to look like WordPress's own
  * Notes in the editor. Filters (wp.hooks, namespace axleReview) are read when
  * they are used, so scripts that load later can still hook in:
  *  - axleReview.blockSelector ( selector ): which elements count as a block in note mode.
@@ -20,7 +20,7 @@
 	window.axleReviewLoaded = true;
 
 	const S = config.strings;
-	const NAME_KEY = 'axr-name-' + config.link;
+	const NAME_KEY = 'axle-rv-name-' + config.link;
 	const SVG = 'http://www.w3.org/2000/svg';
 	// Shapes from the WordPress icon set (GPL), so the bar matches the editor.
 	const ICONS = {
@@ -68,8 +68,8 @@
 	 * @return {string} CSS selector.
 	 */
 	function blockSelector() {
-		const selector = applyFilters( 'axleReview.blockSelector', '[data-axr-block]' );
-		return 'string' === typeof selector && selector.trim() ? selector : '[data-axr-block]';
+		const selector = applyFilters( 'axleReview.blockSelector', '[data-axle-rv-block]' );
+		return 'string' === typeof selector && selector.trim() ? selector : '[data-axle-rv-block]';
 	}
 
 	function blocks() {
@@ -77,9 +77,9 @@
 		try {
 			found = Array.from( document.querySelectorAll( blockSelector() ) );
 		} catch ( error ) {
-			found = Array.from( document.querySelectorAll( '[data-axr-block]' ) );
+			found = Array.from( document.querySelectorAll( '[data-axle-rv-block]' ) );
 		}
-		return found.filter( ( element ) => element.hasAttribute( 'data-axr-block' ) );
+		return found.filter( ( element ) => element.hasAttribute( 'data-axle-rv-block' ) );
 	}
 
 	function el( tag, attributes = {}, children = [] ) {
@@ -97,7 +97,7 @@
 
 	function icon( name ) {
 		const svg = document.createElementNS( SVG, 'svg' );
-		svg.setAttribute( 'class', 'axr-icon' );
+		svg.setAttribute( 'class', 'axle-rv-icon' );
 		svg.setAttribute( 'viewBox', '0 0 24 24' );
 		svg.setAttribute( 'width', '24' );
 		svg.setAttribute( 'height', '24' );
@@ -112,22 +112,22 @@
 	/**
 	 * A button with a text label, and an icon before it when one is named.
 	 *
-	 * @param {string} kind       Extra classes: axr-button--primary, --tertiary, --tool, --outline, --small.
+	 * @param {string} kind       Extra classes: axle-rv-button--primary, --tertiary, --tool, --outline, --small.
 	 * @param {string} label      Visible text.
 	 * @param {Object} attributes Extra attributes.
 	 * @param {string} iconName   Icon, or empty.
 	 * @return {HTMLButtonElement} Button, with its label element as button.label.
 	 */
 	function button( kind, label, attributes = {}, iconName = '' ) {
-		const text = el( 'span', { class: 'axr-button__text', text: label } );
-		const node = el( 'button', Object.assign( { type: 'button', class: ( 'axr-button ' + kind ).trim() }, attributes ), [ iconName ? icon( iconName ) : null, text ] );
+		const text = el( 'span', { class: 'axle-rv-button__text', text: label } );
+		const node = el( 'button', Object.assign( { type: 'button', class: ( 'axle-rv-button ' + kind ).trim() }, attributes ), [ iconName ? icon( iconName ) : null, text ] );
 		node.label = text;
 		return node;
 	}
 
 	/** A button that only shows an icon, named for assistive technology. */
 	function iconButton( label, iconName, kind = '' ) {
-		return el( 'button', { type: 'button', class: ( 'axr-button axr-button--icon axr-button--tertiary ' + kind ).trim(), 'aria-label': label, title: label }, [ icon( iconName ) ] );
+		return el( 'button', { type: 'button', class: ( 'axle-rv-button axle-rv-button--icon axle-rv-button--tertiary ' + kind ).trim(), 'aria-label': label, title: label }, [ icon( iconName ) ] );
 	}
 
 	function api( method, path, body ) {
@@ -151,26 +151,26 @@
 
 	/* The bar across the top */
 
-	const root = el( 'div', { id: 'axr-root', class: 'axr-root' } );
-	const top = el( 'div', { class: 'axr-top' } );
-	const status = el( 'p', { class: 'axr-snackbar axr-toolbar__status', role: 'status', 'aria-live': 'polite' } );
-	const who = el( 'span', { class: 'axr-toolbar__who' } );
-	const info = el( 'p', { class: 'axr-toolbar__info' } );
-	const decisionLine = el( 'p', { class: 'axr-toolbar__decision' } );
+	const root = el( 'div', { id: 'axle-rv-root', class: 'axle-rv-root' } );
+	const top = el( 'div', { class: 'axle-rv-top' } );
+	const status = el( 'p', { class: 'axle-rv-snackbar axle-rv-toolbar__status', role: 'status', 'aria-live': 'polite' } );
+	const who = el( 'span', { class: 'axle-rv-toolbar__who' } );
+	const info = el( 'p', { class: 'axle-rv-toolbar__info' } );
+	const decisionLine = el( 'p', { class: 'axle-rv-toolbar__decision' } );
 	const canNote = config.allowNotes && config.hasBlocks;
 	const canDecide = !! config.decide;
 
-	const modeButton = button( 'axr-button--tool', S.leaveNote, { id: 'axr-note-mode', 'aria-pressed': 'false' }, 'plus' );
-	const mineButton = button( 'axr-button--tool', S.myNotes, { id: 'axr-my-notes', 'aria-expanded': 'false' }, 'comment' );
+	const modeButton = button( 'axle-rv-button--tool', S.leaveNote, { id: 'axle-rv-note-mode', 'aria-pressed': 'false' }, 'plus' );
+	const mineButton = button( 'axle-rv-button--tool', S.myNotes, { id: 'axle-rv-my-notes', 'aria-expanded': 'false' }, 'comment' );
 	// The check mark shows once that answer was given (the stylesheet hides it until then).
-	const changesButton = button( 'axr-button--outline axr-button--answer', S.changes, { id: 'axr-request-changes' }, 'check' );
-	const approveButton = button( 'axr-button--primary axr-button--answer', S.approve, { id: 'axr-approve' }, 'check' );
+	const changesButton = button( 'axle-rv-button--outline axle-rv-button--answer', S.changes, { id: 'axle-rv-request-changes' }, 'check' );
+	const approveButton = button( 'axle-rv-button--primary axle-rv-button--answer', S.approve, { id: 'axle-rv-approve' }, 'check' );
 
-	const toolbar = el( 'div', { class: 'axr-toolbar', id: 'axr-toolbar', role: 'region', 'aria-label': S.title }, [
-		el( 'div', { class: 'axr-toolbar__bar' }, [
-			el( 'span', { class: 'axr-toolbar__title' }, [ icon( 'comment' ), el( 'span', { class: 'axr-toolbar__name', text: S.title } ) ] ),
+	const toolbar = el( 'div', { class: 'axle-rv-toolbar', id: 'axle-rv-toolbar', role: 'region', 'aria-label': S.title }, [
+		el( 'div', { class: 'axle-rv-toolbar__bar' }, [
+			el( 'span', { class: 'axle-rv-toolbar__title' }, [ icon( 'comment' ), el( 'span', { class: 'axle-rv-toolbar__name', text: S.title } ) ] ),
 			who,
-			el( 'span', { class: 'axr-toolbar__space' } ),
+			el( 'span', { class: 'axle-rv-toolbar__space' } ),
 			canNote ? modeButton : null,
 			config.allowNotes ? mineButton : null,
 			canDecide ? changesButton : null,
@@ -224,9 +224,9 @@
 		const adminHeight = adminBar ? adminBar.offsetHeight : 0;
 		const adminBottom = adminBar ? Math.max( 0, Math.round( adminBar.getBoundingClientRect().bottom ) ) : 0;
 		const height = top.offsetHeight;
-		html.style.setProperty( '--axr-admin-height', adminHeight + 'px' );
-		html.style.setProperty( '--axr-admin', adminBottom + 'px' );
-		html.style.setProperty( '--axr-top', height + 'px' );
+		html.style.setProperty( '--axle-rv-admin-height', adminHeight + 'px' );
+		html.style.setProperty( '--axle-rv-admin', adminBottom + 'px' );
+		html.style.setProperty( '--axle-rv-top', height + 'px' );
 		// Block themes place sticky headers below this height.
 		html.style.setProperty( '--wp-admin--admin-bar--height', adminBottom + height + 'px' );
 		placePopover();
@@ -234,22 +234,22 @@
 
 	function setNoteMode( on ) {
 		noteMode = on;
-		document.body.classList.toggle( 'axr-noting', on );
+		document.body.classList.toggle( 'axle-rv-noting', on );
 		modeButton.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
 		modeButton.label.textContent = on ? S.stopNotes : S.leaveNote;
 		blocks().forEach( ( block ) => {
 			if ( on ) {
 				if ( ! block.hasAttribute( 'tabindex' ) ) {
 					block.setAttribute( 'tabindex', '0' );
-					block.setAttribute( 'data-axr-tab', '1' );
+					block.setAttribute( 'data-axle-rv-tab', '1' );
 				}
-				block.classList.add( 'axr-block' );
+				block.classList.add( 'axle-rv-block' );
 			} else {
-				if ( block.getAttribute( 'data-axr-tab' ) ) {
+				if ( block.getAttribute( 'data-axle-rv-tab' ) ) {
 					block.removeAttribute( 'tabindex' );
-					block.removeAttribute( 'data-axr-tab' );
+					block.removeAttribute( 'data-axle-rv-tab' );
 				}
-				block.classList.remove( 'axr-block' );
+				block.classList.remove( 'axle-rv-block' );
 			}
 		} );
 		say( on ? S.noteMode : '', true );
@@ -266,13 +266,13 @@
 	/* Picking a block */
 
 	function blockFor( target ) {
-		if ( ! target || ! target.closest || target.closest( '#axr-root' ) ) {
+		if ( ! target || ! target.closest || target.closest( '#axle-rv-root' ) ) {
 			return null;
 		}
-		let element = target.closest( '[data-axr-block]' );
+		let element = target.closest( '[data-axle-rv-block]' );
 		const allowed = blocks();
 		while ( element && ! allowed.includes( element ) ) {
-			element = element.parentElement ? element.parentElement.closest( '[data-axr-block]' ) : null;
+			element = element.parentElement ? element.parentElement.closest( '[data-axle-rv-block]' ) : null;
 		}
 		return element;
 	}
@@ -367,8 +367,8 @@
 	}
 
 	function field( id, label, control ) {
-		control.classList.add( 'axr-input' );
-		return el( 'div', { class: 'axr-field' }, [ el( 'label', { for: id, class: 'axr-label', text: label } ), control ] );
+		control.classList.add( 'axle-rv-input' );
+		return el( 'div', { class: 'axle-rv-field' }, [ el( 'label', { for: id, class: 'axle-rv-label', text: label } ), control ] );
 	}
 
 	/**
@@ -438,7 +438,7 @@
 			popover = null;
 			popoverHost = null;
 			anchor = null;
-			document.querySelectorAll( '.axr-block--active' ).forEach( ( node ) => node.classList.remove( 'axr-block--active' ) );
+			document.querySelectorAll( '.axle-rv-block--active' ).forEach( ( node ) => node.classList.remove( 'axle-rv-block--active' ) );
 			if ( lastFocus && document.contains( lastFocus ) ) {
 				lastFocus.focus();
 			}
@@ -449,29 +449,29 @@
 		closePopover();
 		lastFocus = block;
 		anchor = block;
-		block.classList.add( 'axr-block--active' );
+		block.classList.add( 'axle-rv-block--active' );
 
 		const fields = fieldsWanted();
-		const error = el( 'p', { class: 'axr-popover__error', role: 'alert' } );
-		const name = el( 'input', { type: 'text', id: 'axr-name', name: 'name', autocomplete: 'name', maxlength: '100', required: true } );
+		const error = el( 'p', { class: 'axle-rv-popover__error', role: 'alert' } );
+		const name = el( 'input', { type: 'text', id: 'axle-rv-name', name: 'name', autocomplete: 'name', maxlength: '100', required: true } );
 		name.value = storedName();
-		const email = el( 'input', { type: 'email', id: 'axr-email', name: 'email', autocomplete: 'email', maxlength: '100' } );
-		const note = el( 'textarea', { id: 'axr-note', name: 'note', rows: '4', maxlength: String( config.maxLength ), required: true } );
-		const trap = el( 'input', { type: 'text', id: 'axr-website', name: 'website', tabindex: '-1', autocomplete: 'off' } );
-		const send = button( 'axr-button--primary', S.submit, { type: 'submit' } );
-		const cancel = button( 'axr-button--tertiary', S.cancel );
+		const email = el( 'input', { type: 'email', id: 'axle-rv-email', name: 'email', autocomplete: 'email', maxlength: '100' } );
+		const note = el( 'textarea', { id: 'axle-rv-note', name: 'note', rows: '4', maxlength: String( config.maxLength ), required: true } );
+		const trap = el( 'input', { type: 'text', id: 'axle-rv-website', name: 'website', tabindex: '-1', autocomplete: 'off' } );
+		const send = button( 'axle-rv-button--primary', S.submit, { type: 'submit' } );
+		const cancel = button( 'axle-rv-button--tertiary', S.cancel );
 
-		const form = el( 'form', { class: 'axr-popover__form', novalidate: true }, [
-			quote ? el( 'p', { class: 'axr-popover__quote' }, [ el( 'span', { text: S.quoted + ' ' } ), el( 'q', { text: quote } ) ] ) : null,
-			fields.includes( 'name' ) ? field( 'axr-name', S.name, name ) : null,
-			fields.includes( 'email' ) ? field( 'axr-email', S.email, email ) : null,
-			field( 'axr-note', S.note, note ),
-			el( 'p', { class: 'axr-trap', 'aria-hidden': 'true' }, [ el( 'label', { for: 'axr-website', text: S.website } ), trap ] ),
+		const form = el( 'form', { class: 'axle-rv-popover__form', novalidate: true }, [
+			quote ? el( 'p', { class: 'axle-rv-popover__quote' }, [ el( 'span', { text: S.quoted + ' ' } ), el( 'q', { text: quote } ) ] ) : null,
+			fields.includes( 'name' ) ? field( 'axle-rv-name', S.name, name ) : null,
+			fields.includes( 'email' ) ? field( 'axle-rv-email', S.email, email ) : null,
+			field( 'axle-rv-note', S.note, note ),
+			el( 'p', { class: 'axle-rv-trap', 'aria-hidden': 'true' }, [ el( 'label', { for: 'axle-rv-website', text: S.website } ), trap ] ),
 			error,
-			el( 'div', { class: 'axr-popover__actions' }, [ cancel, send ] ),
+			el( 'div', { class: 'axle-rv-popover__actions' }, [ cancel, send ] ),
 		] );
 
-		popover = el( 'div', { class: 'axr-popover', role: 'dialog', 'aria-labelledby': 'axr-popover-title' }, [ el( 'h2', { id: 'axr-popover-title', class: 'axr-popover__title', text: S.leaveNote } ), form ] );
+		popover = el( 'div', { class: 'axle-rv-popover', role: 'dialog', 'aria-labelledby': 'axle-rv-popover-title' }, [ el( 'h2', { id: 'axle-rv-popover-title', class: 'axle-rv-popover__title', text: S.leaveNote } ), form ] );
 		popoverHost = popover;
 		root.appendChild( popover );
 		makeRoom();
@@ -496,15 +496,15 @@
 				text: note.value,
 				name: name.value.trim(),
 				email: email.value.trim(),
-				path: block.getAttribute( 'data-axr-block' ) || '',
-				hash: block.getAttribute( 'data-axr-hash' ) || '',
-				block: block.getAttribute( 'data-axr-name' ) || '',
+				path: block.getAttribute( 'data-axle-rv-block' ) || '',
+				hash: block.getAttribute( 'data-axle-rv-hash' ) || '',
+				block: block.getAttribute( 'data-axle-rv-name' ) || '',
 				quote,
 				render: config.render,
 				website: trap.value,
 			} )
 				.then( ( data ) => {
-					block.classList.add( 'axr-has-note' );
+					block.classList.add( 'axle-rv-has-note' );
 					doAction( 'axleReview.noteSubmitted', data, block );
 					closePopover();
 					say( S.sent );
@@ -528,7 +528,7 @@
 		if ( panel ) {
 			panel.remove();
 			panel = null;
-			document.documentElement.classList.remove( 'axr-panel-open' );
+			document.documentElement.classList.remove( 'axle-rv-panel-open' );
 			mineButton.setAttribute( 'aria-expanded', 'false' );
 			mineButton.focus();
 			placePopover();
@@ -557,7 +557,7 @@
 		} catch ( error ) {
 			text = new Date( then ).toLocaleDateString();
 		}
-		return el( 'time', { class: 'axr-note__time', datetime: new Date( then ).toISOString(), title: new Date( then ).toLocaleString(), text } );
+		return el( 'time', { class: 'axle-rv-note__time', datetime: new Date( then ).toISOString(), title: new Date( then ).toLocaleString(), text } );
 	}
 
 	/** A round badge with the author's initial; the ring colour follows the name. */
@@ -567,16 +567,16 @@
 		for ( const letter of name ) {
 			sum += letter.codePointAt( 0 );
 		}
-		return el( 'span', { class: 'axr-avatar axr-avatar--' + ( sum % AVATAR_COLOURS ), 'aria-hidden': 'true' }, [ el( 'span', { class: 'axr-avatar__initial', text: ( Array.from( name )[ 0 ] || '?' ).toUpperCase() } ) ] );
+		return el( 'span', { class: 'axle-rv-avatar axle-rv-avatar--' + ( sum % AVATAR_COLOURS ), 'aria-hidden': 'true' }, [ el( 'span', { class: 'axle-rv-avatar__initial', text: ( Array.from( name )[ 0 ] || '?' ).toUpperCase() } ) ] );
 	}
 
 	function noteView( item ) {
 		const paragraphs = String( item.text || '' )
 			.split( /\n{2,}/ )
 			.filter( ( text ) => text.trim() )
-			.map( ( text ) => el( 'p', { class: 'axr-note__text', text } ) );
-		return el( 'div', { class: 'axr-note' }, [
-			el( 'div', { class: 'axr-note__head' }, [ avatar( item.author ), el( 'div', { class: 'axr-note__meta' }, [ el( 'strong', { class: 'axr-note__author', text: item.author } ), item.date ? ago( item.date ) : null ] ) ] ),
+			.map( ( text ) => el( 'p', { class: 'axle-rv-note__text', text } ) );
+		return el( 'div', { class: 'axle-rv-note' }, [
+			el( 'div', { class: 'axle-rv-note__head' }, [ avatar( item.author ), el( 'div', { class: 'axle-rv-note__meta' }, [ el( 'strong', { class: 'axle-rv-note__author', text: item.author } ), item.date ? ago( item.date ) : null ] ) ] ),
 			...paragraphs,
 		] );
 	}
@@ -587,17 +587,17 @@
 			children.push(
 				el(
 					'ul',
-					{ class: 'axr-thread__replies' },
+					{ class: 'axle-rv-thread__replies' },
 					item.replies.map( ( reply ) => el( 'li', {}, [ noteView( reply ) ] ) )
 				)
 			);
 		}
 
 		if ( item.mine && 'open' === item.status ) {
-			const id = 'axr-reply-' + item.id;
-			const text = el( 'textarea', { id, class: 'axr-input', rows: '2', maxlength: String( config.maxLength ), placeholder: S.reply } );
-			const send = button( 'axr-button--primary axr-button--compact', S.reply, { type: 'submit' } );
-			const form = el( 'form', { class: 'axr-thread__reply' }, [ el( 'label', { for: id, class: 'axr-sr', text: S.reply } ), text, el( 'div', { class: 'axr-popover__actions' }, [ send ] ) ] );
+			const id = 'axle-rv-reply-' + item.id;
+			const text = el( 'textarea', { id, class: 'axle-rv-input', rows: '2', maxlength: String( config.maxLength ), placeholder: S.reply } );
+			const send = button( 'axle-rv-button--primary axle-rv-button--compact', S.reply, { type: 'submit' } );
+			const form = el( 'form', { class: 'axle-rv-thread__reply' }, [ el( 'label', { for: id, class: 'axle-rv-sr', text: S.reply } ), text, el( 'div', { class: 'axle-rv-popover__actions' }, [ send ] ) ] );
 			form.addEventListener( 'submit', ( event ) => {
 				event.preventDefault();
 				if ( ! text.value.trim() ) {
@@ -618,24 +618,24 @@
 			children.push( form );
 		}
 
-		return el( 'li', { class: 'axr-thread axr-thread--' + item.status }, children );
+		return el( 'li', { class: 'axle-rv-thread axle-rv-thread--' + item.status }, children );
 	}
 
 	function openPanel() {
 		if ( panel ) {
 			panel.remove();
 		}
-		const list = el( 'div', { class: 'axr-panel__list' } );
+		const list = el( 'div', { class: 'axle-rv-panel__list' } );
 		const close = iconButton( S.close, 'close' );
-		panel = el( 'div', { class: 'axr-panel', id: 'axr-panel', role: 'dialog', 'aria-labelledby': 'axr-panel-title' }, [
-			el( 'div', { class: 'axr-panel__head' }, [ el( 'h2', { id: 'axr-panel-title', text: S.notesHeading } ), close ] ),
+		panel = el( 'div', { class: 'axle-rv-panel', id: 'axle-rv-panel', role: 'dialog', 'aria-labelledby': 'axle-rv-panel-title' }, [
+			el( 'div', { class: 'axle-rv-panel__head' }, [ el( 'h2', { id: 'axle-rv-panel-title', text: S.notesHeading } ), close ] ),
 			list,
 		] );
 		close.addEventListener( 'click', closePanel );
 		root.appendChild( panel );
-		document.documentElement.classList.add( 'axr-panel-open' );
+		document.documentElement.classList.add( 'axle-rv-panel-open' );
 		mineButton.setAttribute( 'aria-expanded', 'true' );
-		mineButton.setAttribute( 'aria-controls', 'axr-panel' );
+		mineButton.setAttribute( 'aria-controls', 'axle-rv-panel' );
 		close.focus();
 		placePopover();
 
@@ -643,22 +643,22 @@
 			.then( ( items ) => {
 				list.textContent = '';
 				if ( ! items.length ) {
-					list.appendChild( el( 'p', { class: 'axr-panel__empty', text: S.noNotes } ) );
+					list.appendChild( el( 'p', { class: 'axle-rv-panel__empty', text: S.noNotes } ) );
 					return;
 				}
 				const open = items.filter( ( item ) => 'resolved' !== item.status );
 				const resolved = items.filter( ( item ) => 'resolved' === item.status );
 				if ( open.length ) {
-					list.appendChild( el( 'ul', { class: 'axr-panel__threads' }, open.map( thread ) ) );
+					list.appendChild( el( 'ul', { class: 'axle-rv-panel__threads' }, open.map( thread ) ) );
 				}
 				if ( resolved.length ) {
-					list.appendChild( el( 'h3', { class: 'axr-panel__separator' }, [ el( 'span', { text: S.resolved } ) ] ) );
-					list.appendChild( el( 'ul', { class: 'axr-panel__threads' }, resolved.map( thread ) ) );
+					list.appendChild( el( 'h3', { class: 'axle-rv-panel__separator' }, [ el( 'span', { text: S.resolved } ) ] ) );
+					list.appendChild( el( 'ul', { class: 'axle-rv-panel__threads' }, resolved.map( thread ) ) );
 				}
 			} )
 			.catch( ( problem ) => {
 				list.textContent = '';
-				list.appendChild( el( 'p', { class: 'axr-panel__empty', text: problem.message || S.failed } ) );
+				list.appendChild( el( 'p', { class: 'axle-rv-panel__empty', text: problem.message || S.failed } ) );
 			} );
 	}
 
@@ -674,7 +674,7 @@
 			}
 		}
 		decisionLine.textContent = text;
-		decisionLine.className = 'axr-toolbar__decision' + ( decision.decision ? ' axr-toolbar__decision--' + ( decision.edited ? 'edited' : decision.decision ) : '' );
+		decisionLine.className = 'axle-rv-toolbar__decision' + ( decision.decision ? ' axle-rv-toolbar__decision--' + ( decision.edited ? 'edited' : decision.decision ) : '' );
 		approveButton.setAttribute( 'aria-pressed', 'approved' === decision.decision ? 'true' : 'false' );
 		changesButton.setAttribute( 'aria-pressed', 'changes_requested' === decision.decision ? 'true' : 'false' );
 	}
@@ -684,30 +684,30 @@
 		lastFocus = trigger;
 		const approving = 'approved' === kind;
 		const known = storedName();
-		const error = el( 'p', { class: 'axr-popover__error', role: 'alert' } );
-		const name = el( 'input', { type: 'text', id: 'axr-decide-name', name: 'name', autocomplete: 'name', maxlength: '100', required: true } );
+		const error = el( 'p', { class: 'axle-rv-popover__error', role: 'alert' } );
+		const name = el( 'input', { type: 'text', id: 'axle-rv-decide-name', name: 'name', autocomplete: 'name', maxlength: '100', required: true } );
 		name.value = known;
-		const comment = el( 'textarea', { id: 'axr-decide-comment', name: 'comment', rows: '4', maxlength: String( config.maxLength ) } );
+		const comment = el( 'textarea', { id: 'axle-rv-decide-comment', name: 'comment', rows: '4', maxlength: String( config.maxLength ) } );
 		if ( ! approving ) {
 			comment.setAttribute( 'required', '' );
 		}
-		const send = button( 'axr-button--primary', approving ? S.sendApprove : S.sendChanges, { type: 'submit' } );
-		const cancel = button( 'axr-button--tertiary', S.cancel );
+		const send = button( 'axle-rv-button--primary', approving ? S.sendApprove : S.sendChanges, { type: 'submit' } );
+		const cancel = button( 'axle-rv-button--tertiary', S.cancel );
 		const close = iconButton( S.close, 'close' );
 		const heading = approving ? S.approveTitle : S.changesTitle;
 
-		const form = el( 'form', { class: 'axr-popover__form', novalidate: true }, [
-			known ? el( 'p', { class: 'axr-popover__who', text: S.reviewingAs.replace( '%s', known ) } ) : field( 'axr-decide-name', S.name, name ),
-			field( 'axr-decide-comment', approving ? S.comment : S.commentNeeded, comment ),
+		const form = el( 'form', { class: 'axle-rv-popover__form', novalidate: true }, [
+			known ? el( 'p', { class: 'axle-rv-popover__who', text: S.reviewingAs.replace( '%s', known ) } ) : field( 'axle-rv-decide-name', S.name, name ),
+			field( 'axle-rv-decide-comment', approving ? S.comment : S.commentNeeded, comment ),
 			error,
-			el( 'div', { class: 'axr-popover__actions' }, [ cancel, send ] ),
+			el( 'div', { class: 'axle-rv-popover__actions' }, [ cancel, send ] ),
 		] );
 
-		popover = el( 'div', { class: 'axr-popover axr-popover--fixed', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'axr-decide-title' }, [
-			el( 'div', { class: 'axr-popover__head' }, [ el( 'h2', { id: 'axr-decide-title', class: 'axr-popover__title', text: heading } ), close ] ),
+		popover = el( 'div', { class: 'axle-rv-popover axle-rv-popover--fixed', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'axle-rv-decide-title' }, [
+			el( 'div', { class: 'axle-rv-popover__head' }, [ el( 'h2', { id: 'axle-rv-decide-title', class: 'axle-rv-popover__title', text: heading } ), close ] ),
 			form,
 		] );
-		popoverHost = el( 'div', { class: 'axr-overlay' }, [ popover ] );
+		popoverHost = el( 'div', { class: 'axle-rv-overlay' }, [ popover ] );
 		popoverHost.addEventListener( 'mousedown', ( event ) => {
 			if ( event.target === popoverHost ) {
 				closePopover();
@@ -769,28 +769,28 @@
 			if ( ! /^[0-9.]+$/.test( entry.path ) ) {
 				return;
 			}
-			const node = document.querySelector( '[data-axr-block="' + entry.path + '"]' );
+			const node = document.querySelector( '[data-axle-rv-block="' + entry.path + '"]' );
 			if ( ! node ) {
 				return;
 			}
-			node.classList.add( 'axr-changed', 'axr-changed--' + kind );
-			node.setAttribute( 'data-axr-mark', 'new' === kind ? S.markNew : S.markChanged );
+			node.classList.add( 'axle-rv-changed', 'axle-rv-changed--' + kind );
+			node.setAttribute( 'data-axle-rv-mark', 'new' === kind ? S.markNew : S.markChanged );
 			if ( 'static' === window.getComputedStyle( node ).position ) {
 				node.style.position = 'relative';
 			}
 			targets.push( { node, entry } );
 
 			if ( entry.before ) {
-				const text = el( 'span', { class: 'axr-before__text', id: 'axr-before-' + entry.path.replace( /\./g, '-' ), hidden: true } );
+				const text = el( 'span', { class: 'axle-rv-before__text', id: 'axle-rv-before-' + entry.path.replace( /\./g, '-' ), hidden: true } );
 				text.textContent = S.before + ' ' + entry.before;
-				const toggle = el( 'button', { type: 'button', class: 'axr-button axr-before__toggle', 'aria-expanded': 'false', 'aria-controls': text.id, text: S.showBefore } );
+				const toggle = el( 'button', { type: 'button', class: 'axle-rv-button axle-rv-before__toggle', 'aria-expanded': 'false', 'aria-controls': text.id, text: S.showBefore } );
 				toggle.addEventListener( 'click', () => {
 					const open = text.hasAttribute( 'hidden' );
 					text.toggleAttribute( 'hidden', ! open );
 					toggle.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
 					toggle.textContent = open ? S.hideBefore : S.showBefore;
 				} );
-				node.insertAdjacentElement( 'afterend', el( 'p', { class: 'axr-before' }, [ toggle, text ] ) );
+				node.insertAdjacentElement( 'afterend', el( 'p', { class: 'axle-rv-before' }, [ toggle, text ] ) );
 			}
 		};
 		( changes.changed || [] ).forEach( ( entry ) => place( entry, 'changed' ) );
@@ -798,7 +798,7 @@
 		targets.sort( ( a, b ) => ( a.node.compareDocumentPosition( b.node ) & 4 ? -1 : 1 ) );
 
 		let at = -1;
-		const live = el( 'p', { class: 'axr-sr', role: 'status' } );
+		const live = el( 'p', { class: 'axle-rv-sr', role: 'status' } );
 		const go = ( step ) => {
 			if ( ! targets.length ) {
 				return;
@@ -811,9 +811,9 @@
 			live.textContent = at + 1 + ' / ' + targets.length + ': ' + ( target.entry.label || '' );
 		};
 
-		const previous = button( 'axr-button--tertiary axr-button--compact', S.previous );
-		const next = button( 'axr-button--compact', S.next );
-		const close = iconButton( S.close, 'close', 'axr-changes__close' );
+		const previous = button( 'axle-rv-button--tertiary axle-rv-button--compact', S.previous );
+		const next = button( 'axle-rv-button--compact', S.next );
+		const close = iconButton( S.close, 'close', 'axle-rv-changes__close' );
 		previous.addEventListener( 'click', () => go( -1 ) );
 		next.addEventListener( 'click', () => go( 1 ) );
 
@@ -821,20 +821,20 @@
 		if ( ( changes.removed || [] ).length ) {
 			const list = el(
 				'ul',
-				{ class: 'axr-changes__removed' },
+				{ class: 'axle-rv-changes__removed' },
 				changes.removed.map( ( entry ) => el( 'li', {}, [ el( 'strong', { text: ( entry.label || '' ) + ': ' } ), el( 'span', { text: entry.before || S.noBefore } ) ] ) )
 			);
-			extras.push( el( 'details', { class: 'axr-changes__details' }, [ el( 'summary', { text: S.removedHead + ' (' + changes.removed.length + ')' } ), list ] ) );
+			extras.push( el( 'details', { class: 'axle-rv-changes__details' }, [ el( 'summary', { text: S.removedHead + ' (' + changes.removed.length + ')' } ), list ] ) );
 		}
 		if ( ( changes.meta || [] ).length ) {
-			extras.push( el( 'p', { class: 'axr-changes__meta', text: S.metaHead + ' ' + changes.meta.join( ', ' ) } ) );
+			extras.push( el( 'p', { class: 'axle-rv-changes__meta', text: S.metaHead + ' ' + changes.meta.join( ', ' ) } ) );
 		}
 		if ( ! visit.revisions && ( changes.changed || [] ).length ) {
-			extras.push( el( 'p', { class: 'axr-changes__meta', text: S.noBefore } ) );
+			extras.push( el( 'p', { class: 'axle-rv-changes__meta', text: S.noBefore } ) );
 		}
 
-		const bar = el( 'div', { class: 'axr-changes', id: 'axr-changes', role: 'region', 'aria-label': S.changedTitle }, [
-			el( 'p', { class: 'axr-changes__text', text: visit.summary } ),
+		const bar = el( 'div', { class: 'axle-rv-changes', id: 'axle-rv-changes', role: 'region', 'aria-label': S.changedTitle }, [
+			el( 'p', { class: 'axle-rv-changes__text', text: visit.summary } ),
 			targets.length ? previous : null,
 			targets.length ? next : null,
 			close,
@@ -844,10 +844,10 @@
 		close.addEventListener( 'click', () => {
 			bar.remove();
 			targets.forEach( ( target ) => {
-				target.node.classList.remove( 'axr-changed', 'axr-changed--changed', 'axr-changed--new' );
-				target.node.removeAttribute( 'data-axr-mark' );
+				target.node.classList.remove( 'axle-rv-changed', 'axle-rv-changed--changed', 'axle-rv-changed--new' );
+				target.node.removeAttribute( 'data-axle-rv-mark' );
 			} );
-			document.querySelectorAll( '.axr-before' ).forEach( ( node ) => node.remove() );
+			document.querySelectorAll( '.axle-rv-before' ).forEach( ( node ) => node.remove() );
 			layout();
 		} );
 		top.appendChild( bar );
@@ -857,8 +857,8 @@
 
 	function start() {
 		document.body.appendChild( root );
-		document.documentElement.classList.add( 'axr-reviewing' );
-		document.body.classList.add( 'axr-reviewing' );
+		document.documentElement.classList.add( 'axle-rv-reviewing' );
+		document.body.classList.add( 'axle-rv-reviewing' );
 		showWho();
 		showDecision();
 		startChanges();

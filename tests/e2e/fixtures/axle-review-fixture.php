@@ -15,13 +15,13 @@ add_filter( 'wp_is_application_passwords_available', '__return_true' );
 add_filter(
 	'pre_wp_mail',
 	static function ( $short, $atts ) {
-		$sent   = get_option( 'axr_fixture_mail', array() );
+		$sent   = get_option( 'axle_rv_fixture_mail', array() );
 		$sent[] = array(
 			'to'      => implode( ',', (array) $atts['to'] ),
 			'subject' => (string) $atts['subject'],
 			'message' => (string) $atts['message'],
 		);
-		update_option( 'axr_fixture_mail', $sent, false );
+		update_option( 'axle_rv_fixture_mail', $sent, false );
 		return true;
 	},
 	10,
@@ -37,18 +37,18 @@ add_filter(
 	}
 );
 
-// Revisions can be turned off from a test: wp option update axr_fixture_no_revisions 1
+// Revisions can be turned off from a test: wp option update axle_rv_fixture_no_revisions 1
 add_filter(
 	'wp_revisions_to_keep',
 	static function ( $num ) {
-		return get_option( 'axr_fixture_no_revisions' ) ? 0 : $num;
+		return get_option( 'axle_rv_fixture_no_revisions' ) ? 0 : $num;
 	},
 	20
 );
 
 // A shortcode that lists posts of every status the way careless theme code might: the review page must not show other drafts.
 add_shortcode(
-	'axr_drafts',
+	'axle_rv_drafts',
 	static function () {
 		$query = new WP_Query(
 			array(
@@ -61,6 +61,6 @@ add_shortcode(
 		foreach ( $query->posts as $item ) {
 			$items .= '<li>' . esc_html( $item->post_title ) . '</li>';
 		}
-		return '<ul class="axr-leak-test">' . $items . '</ul>';
+		return '<ul class="axle-rv-leak-test">' . $items . '</ul>';
 	}
 );

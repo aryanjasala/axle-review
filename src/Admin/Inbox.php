@@ -8,6 +8,7 @@
 namespace AryanX\Axle\Review\Admin;
 
 use AryanX\Axle\Review\Notes;
+use AryanX\Axle\Review\Request;
 use AryanX\Axle\Review\Service;
 use AryanX\Axle\Review\Settings;
 use const AryanX\Axle\Review\PLUGIN_FILE;
@@ -135,21 +136,19 @@ final class Inbox implements Service {
 	 * @return array
 	 */
 	private function filters(): array {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filters.
 		$views = self::views();
-		$view  = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$view  = Request::key( 'view' );
 		$view  = isset( $views[ $view ] ) ? $view : (string) array_key_first( $views );
-		$range = isset( $_GET['since'] ) ? sanitize_key( wp_unslash( $_GET['since'] ) ) : '';
+		$range = Request::key( 'since' );
 		$args  = array(
 			'view'      => $view,
 			'status'    => self::view_status( $view ),
-			'post_id'   => isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0,
-			'post_type' => isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : '',
-			'author'    => isset( $_GET['author'] ) ? absint( $_GET['author'] ) : 0,
-			'page'      => isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1,
+			'post_id'   => Request::int( 'post_id' ),
+			'post_type' => Request::key( 'post_type' ),
+			'author'    => Request::int( 'author' ),
+			'page'      => max( 1, Request::int( 'paged' ) ),
 			'range'     => $range,
 		);
-		// phpcs:enable
 
 		$days = array(
 			'day'   => 1,
@@ -198,8 +197,7 @@ final class Inbox implements Service {
 	 * @return bool
 	 */
 	private function is_links_view(): bool {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		return $this->links_page && isset( $_GET['view'] ) && 'links' === sanitize_key( wp_unslash( $_GET['view'] ) ) && isset( self::views()['links'] );
+		return $this->links_page && 'links' === Request::key( 'view' ) && isset( self::views()['links'] );
 	}
 
 	/**
@@ -226,8 +224,8 @@ final class Inbox implements Service {
 			wp_safe_redirect(
 				add_query_arg(
 					array(
-						'axr_done'         => $done,
-						'axr_did'          => $action,
+						'axle_rv_done'     => $done,
+						'axle_rv_did'      => $action,
 						'action'           => false,
 						'action2'          => false,
 						'notes'            => false,
@@ -293,9 +291,9 @@ final class Inbox implements Service {
 		$thread = (int) $note->comment_parent ? (int) $note->comment_parent : (int) $note->comment_ID;
 		return add_query_arg(
 			array(
-				'post'     => (int) $note->comment_post_ID,
-				'action'   => 'edit',
-				'axr_note' => $thread,
+				'post'         => (int) $note->comment_post_ID,
+				'action'       => 'edit',
+				'axle_rv_note' => $thread,
 			),
 			admin_url( 'post.php' )
 		);
@@ -349,9 +347,9 @@ final class Inbox implements Service {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'axr_done' => 1,
-					'axr_did'  => 'resolve' === $op ? 'resolve' : 'reopen',
-					'axr_note' => $id,
+					'axle_rv_done' => 1,
+					'axle_rv_did'  => 'resolve' === $op ? 'resolve' : 'reopen',
+					'axle_rv_note' => $id,
 				),
 				wp_get_referer() ? wp_get_referer() : self::url()
 			)
@@ -381,8 +379,8 @@ final class Inbox implements Service {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'axr_done' => $done,
-					'axr_did'  => 'reply',
+					'axle_rv_done' => $done,
+					'axle_rv_did'  => 'reply',
 				),
 				wp_get_referer() ? wp_get_referer() : self::url()
 			)
@@ -397,7 +395,7 @@ final class Inbox implements Service {
 		$links_view = $this->is_links_view();
 		$filters    = $this->filters();
 
-		echo '<div class="wrap axle-ui axr-inbox' . ( $links_view ? ' axr-links' : '' ) . '">';
+		echo '<div class="wrap axle-ui axle-rv-inbox' . ( $links_view ? ' axle-rv-links' : '' ) . '">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Notes', 'axle-review' ) . '</h1>';
 		if ( $links_view && Settings::paused() ) {
 			echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html__( 'Paused', 'axle-review' ) . '</span></span>';
@@ -421,7 +419,7 @@ final class Inbox implements Service {
 
 		if ( $filters['post_id'] ) {
 			printf(
-				'<p class="axr-filter-post">%1$s <a href="%2$s">%3$s</a></p>',
+				'<p class="axle-rv-filter-post">%1$s <a href="%2$s">%3$s</a></p>',
 				/* translators: %s: post title. */
 				esc_html( sprintf( __( 'Showing notes on "%s".', 'axle-review' ), get_the_title( (int) $filters['post_id'] ) ) ),
 				esc_url( self::url( array( 'view' => $filters['view'] ) ) ),
@@ -429,7 +427,7 @@ final class Inbox implements Service {
 			);
 		}
 
-		echo '<form method="get" class="axr-inbox-form">';
+		echo '<form method="get" class="axle-rv-inbox-form">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
 		echo '<input type="hidden" name="view" value="' . esc_attr( (string) $filters['view'] ) . '">';
 		if ( $filters['post_id'] ) {
@@ -450,11 +448,12 @@ final class Inbox implements Service {
 
 		foreach ( self::$reply_forms as $thread ) {
 			printf(
-				'<form id="axr-reply-form-%1$d" method="post" action="%2$s" class="axr-hidden-form"><input type="hidden" name="action" value="axle_review_reply"><input type="hidden" name="note" value="%1$d">%3$s</form>',
+				'<form id="axle-rv-reply-form-%1$d" method="post" action="%2$s" class="axle-rv-hidden-form"><input type="hidden" name="action" value="axle_review_reply"><input type="hidden" name="note" value="%1$d">',
 				(int) $thread,
-				esc_url( admin_url( 'admin-post.php' ) ),
-				wp_nonce_field( 'axle_review_reply_' . $thread, '_wpnonce', true, false ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core markup.
+				esc_url( admin_url( 'admin-post.php' ) )
 			);
+			wp_nonce_field( 'axle_review_reply_' . $thread );
+			echo '</form>';
 		}
 
 		AxleUi::footer();
@@ -475,15 +474,13 @@ final class Inbox implements Service {
 	 * Result notice after an action.
 	 */
 	private function notice(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only.
-		if ( ! isset( $_GET['axr_done'], $_GET['axr_did'] ) ) {
+		if ( ! Request::has( 'axle_rv_done' ) || ! Request::has( 'axle_rv_did' ) ) {
 			return;
 		}
 
-		$count = absint( $_GET['axr_done'] );
-		$did   = sanitize_key( wp_unslash( $_GET['axr_did'] ) );
-		$note  = isset( $_GET['axr_note'] ) ? absint( $_GET['axr_note'] ) : 0;
-		// phpcs:enable
+		$count = Request::int( 'axle_rv_done' );
+		$did   = Request::key( 'axle_rv_did' );
+		$note  = Request::int( 'axle_rv_note' );
 
 		if ( 'reply' === $did ) {
 			$message = $count ? __( 'Reply added.', 'axle-review' ) : __( 'The reply was empty, so nothing was added.', 'axle-review' );
@@ -495,12 +492,11 @@ final class Inbox implements Service {
 			$message = sprintf( _n( '%d note reopened.', '%d notes reopened.', $count, 'axle-review' ), $count );
 		}
 
-		$undo = '';
+		echo '<div class="notice notice-success is-dismissible axle-rv-live"><p>' . esc_html( $message );
 		if ( $note && 1 === $count && in_array( $did, array( 'resolve', 'reopen' ), true ) && Notes::get( $note ) && current_user_can( 'edit_post', (int) Notes::get( $note )->comment_post_ID ) ) {
-			$undo = sprintf( ' <a href="%1$s">%2$s</a>', esc_url( self::action_url( 'resolve' === $did ? 'reopen' : 'resolve', $note ) ), esc_html( 'resolve' === $did ? __( 'Undo: reopen it', 'axle-review' ) : __( 'Undo: resolve it', 'axle-review' ) ) );
+			printf( ' <a href="%1$s">%2$s</a>', esc_url( self::action_url( 'resolve' === $did ? 'reopen' : 'resolve', $note ) ), esc_html( 'resolve' === $did ? __( 'Undo: reopen it', 'axle-review' ) : __( 'Undo: resolve it', 'axle-review' ) ) );
 		}
-
-		printf( '<div class="notice notice-success is-dismissible axr-live"><p>%1$s%2$s</p></div>', esc_html( $message ), $undo ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $undo is escaped above.
+		echo '</p></div>';
 	}
 
 	/**
@@ -509,8 +505,10 @@ final class Inbox implements Service {
 	 * @param array $filters Filters.
 	 */
 	private function print_views( array $filters ): void {
-		$links = array();
-		foreach ( self::views() as $key => $label ) {
+		$views = self::views();
+		$last  = (string) array_key_last( $views );
+		echo '<ul class="subsubsub">';
+		foreach ( $views as $key => $label ) {
 			$count = '';
 			if ( 'links' !== $key ) {
 				$args = $filters;
@@ -528,18 +526,17 @@ final class Inbox implements Service {
 			}
 
 			$current = $key === $filters['view'] || ( 'links' === $key && $this->is_links_view() );
-			$links[] = sprintf(
-				'<li class="%1$s"><a href="%2$s"%3$s>%4$s%5$s</a>',
-				esc_attr( $key ),
-				esc_url( self::url( array( 'view' => $key ) ) ),
-				$current ? ' class="current" aria-current="page"' : '',
-				esc_html( $label ),
-				wp_kses( $count, array( 'span' => array( 'class' => true ) ) )
-			);
+			printf( '<li class="%s">', esc_attr( $key ) );
+			if ( $current ) {
+				printf( '<a href="%1$s" class="current" aria-current="page">', esc_url( self::url( array( 'view' => $key ) ) ) );
+			} else {
+				printf( '<a href="%1$s">', esc_url( self::url( array( 'view' => $key ) ) ) );
+			}
+			echo esc_html( $label ) . wp_kses( $count, Html::allowed() ) . '</a>';
+			// Closed as core closes views, with a line break, so each separator keeps its space.
+			echo $key === $last ? '</li>' : " |</li>\n";
 		}
-
-		// Joined as core joins views, with a line break, so each separator keeps its space.
-		echo '<ul class="subsubsub">' . implode( " |</li>\n", $links ) . '</li></ul><br class="clear">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		echo '</ul><br class="clear">';
 	}
 
 	/**
@@ -548,19 +545,19 @@ final class Inbox implements Service {
 	 * @param array $filters Filters.
 	 */
 	public static function filter_controls( array $filters ): void {
-		echo '<label for="axr-filter-type" class="screen-reader-text">' . esc_html__( 'Post type', 'axle-review' ) . '</label>';
-		echo '<select id="axr-filter-type" name="post_type"><option value="">' . esc_html__( 'All post types', 'axle-review' ) . '</option>';
+		echo '<label for="axle-rv-filter-type" class="screen-reader-text">' . esc_html__( 'Post type', 'axle-review' ) . '</label>';
+		echo '<select id="axle-rv-filter-type" name="post_type"><option value="">' . esc_html__( 'All post types', 'axle-review' ) . '</option>';
 		foreach ( Settings::post_types() as $type ) {
 			$object = get_post_type_object( $type );
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $type ), selected( $filters['post_type'], $type, false ), esc_html( $object ? (string) $object->labels->name : $type ) );
 		}
 		echo '</select>';
 
-		echo '<label for="axr-filter-author" class="screen-reader-text">' . esc_html__( 'Note author', 'axle-review' ) . '</label>';
+		echo '<label for="axle-rv-filter-author" class="screen-reader-text">' . esc_html__( 'Note author', 'axle-review' ) . '</label>';
 		wp_dropdown_users(
 			array(
 				'name'             => 'author',
-				'id'               => 'axr-filter-author',
+				'id'               => 'axle-rv-filter-author',
 				'capability'       => 'edit_posts',
 				'show_option_all'  => __( 'All authors', 'axle-review' ),
 				'selected'         => (int) $filters['author'],
@@ -568,8 +565,8 @@ final class Inbox implements Service {
 			)
 		);
 
-		echo '<label for="axr-filter-since" class="screen-reader-text">' . esc_html__( 'Date', 'axle-review' ) . '</label>';
-		echo '<select id="axr-filter-since" name="since">';
+		echo '<label for="axle-rv-filter-since" class="screen-reader-text">' . esc_html__( 'Date', 'axle-review' ) . '</label>';
+		echo '<select id="axle-rv-filter-since" name="since">';
 		foreach ( array(
 			''      => __( 'Any time', 'axle-review' ),
 			'day'   => __( 'Last 24 hours', 'axle-review' ),
@@ -580,6 +577,6 @@ final class Inbox implements Service {
 		}
 		echo '</select>';
 
-		submit_button( __( 'Filter', 'axle-review' ), '', 'axr-filter', false );
+		submit_button( __( 'Filter', 'axle-review' ), '', 'axle-rv-filter', false );
 	}
 }

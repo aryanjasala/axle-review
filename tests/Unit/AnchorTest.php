@@ -53,9 +53,9 @@ final class AnchorTest extends ReviewTestCase {
 	public function test_mark_adds_path_and_hash_attributes(): void {
 		$marked = Anchor::mark( $this->paragraphs( array( 'One', 'Two' ) ) );
 
-		$this->assertSame( '1', $marked[2]['attrs']['axrPath'] );
-		$this->assertSame( Anchor::hash( $marked[2] ), $marked[2]['attrs']['axrHash'] );
-		$this->assertArrayNotHasKey( 'axrPath', $marked[1]['attrs'] );
+		$this->assertSame( '1', $marked[2]['attrs']['axleRvPath'] );
+		$this->assertSame( Anchor::hash( $marked[2] ), $marked[2]['attrs']['axleRvHash'] );
+		$this->assertArrayNotHasKey( 'axleRvPath', $marked[1]['attrs'] );
 	}
 
 	public function test_shape_is_an_array_from_71_and_a_scalar_before(): void {
