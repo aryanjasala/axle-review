@@ -815,7 +815,7 @@ final class ReviewView implements Service {
 		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axr-resend-form">
 			<input type="hidden" name="axr_action" value="send_code">
 			<?php echo $this->form_fields( $link_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in form_fields(). ?>
-			<p><button type="submit" class="button-link"><?php esc_html_e( 'Send a new code', 'axle-review' ); ?></button></p>
+			<p style="margin-top:16px"><button type="submit" class="button button-large"><?php esc_html_e( 'Send a new code', 'axle-review' ); ?></button></p>
 		</form>
 		<?php
 		return (string) ob_get_clean();
