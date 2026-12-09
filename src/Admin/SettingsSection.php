@@ -76,14 +76,14 @@ final class SettingsSection implements Service {
 			array( $this, 'intro' ),
 			'writing',
 			array(
-				'before_section' => '<div id="axle-review" class="axr-settings">',
+				'before_section' => '<div id="axle-review" class="axle-rv-settings">',
 				'after_section'  => '</div>',
 			)
 		);
 
-		add_settings_field( 'axr_gate', __( 'Publish gate', 'axle-review' ), array( $this, 'field_gate' ), 'writing', 'axle_review' );
-		add_settings_field( 'axr_links', __( 'New review links', 'axle-review' ), array( $this, 'field_links' ), 'writing', 'axle_review' );
-		add_settings_field( 'axr_slack', __( 'Slack', 'axle-review' ), array( $this, 'field_slack' ), 'writing', 'axle_review', array( 'label_for' => 'axr-slack' ) );
+		add_settings_field( 'axle_rv_gate', __( 'Publish gate', 'axle-review' ), array( $this, 'field_gate' ), 'writing', 'axle_review' );
+		add_settings_field( 'axle_rv_links', __( 'New review links', 'axle-review' ), array( $this, 'field_links' ), 'writing', 'axle_review' );
+		add_settings_field( 'axle_rv_slack', __( 'Slack', 'axle-review' ), array( $this, 'field_slack' ), 'writing', 'axle_review', array( 'label_for' => 'axle-rv-slack' ) );
 	}
 
 	/**
@@ -159,13 +159,13 @@ final class SettingsSection implements Service {
 		$name     = Settings::OPTION;
 
 		echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Publish gate', 'axle-review' ) . '</legend>';
-		printf( '<label><input type="checkbox" id="axr-gate-enabled" name="%1$s[gate_enabled]" value="1"%2$s> %3$s</label><br>', esc_attr( $name ), checked( $settings['gate_enabled'], true, false ), esc_html__( 'Do not publish posts with open notes', 'axle-review' ) );
+		printf( '<label><input type="checkbox" id="axle-rv-gate-enabled" name="%1$s[gate_enabled]" value="1"%2$s> %3$s</label><br>', esc_attr( $name ), checked( $settings['gate_enabled'], true, false ), esc_html__( 'Do not publish posts with open notes', 'axle-review' ) );
 		printf( '<label><input type="checkbox" name="%1$s[gate_guest_notes]" value="1"%2$s> %3$s</label><br>', esc_attr( $name ), checked( $settings['gate_guest_notes'], true, false ), esc_html__( 'Count notes from reviewers', 'axle-review' ) );
 		printf( '<label><input type="checkbox" name="%1$s[gate_orphans]" value="1"%2$s> %3$s</label>', esc_attr( $name ), checked( $settings['gate_orphans'], true, false ), esc_html__( 'Count notes whose block was deleted', 'axle-review' ) );
 
 		echo '<br>';
 		printf(
-			'<label for="axr-gate-approvals">%1$s</label> <input type="number" id="axr-gate-approvals" name="%2$s[gate_min_approvals]" min="0" max="20" step="1" class="small-text" value="%3$d" aria-describedby="axr-gate-approvals-help"> <span class="description" id="axr-gate-approvals-help">%4$s</span><br>',
+			'<label for="axle-rv-gate-approvals">%1$s</label> <input type="number" id="axle-rv-gate-approvals" name="%2$s[gate_min_approvals]" min="0" max="20" step="1" class="small-text" value="%3$d" aria-describedby="axle-rv-gate-approvals-help"> <span class="description" id="axle-rv-gate-approvals-help">%4$s</span><br>',
 			esc_html__( 'Approvals needed', 'axle-review' ),
 			esc_attr( $name ),
 			(int) $settings['gate_min_approvals'],
@@ -197,14 +197,14 @@ final class SettingsSection implements Service {
 		$name     = Settings::OPTION;
 
 		echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'New review links', 'axle-review' ) . '</legend>';
-		echo '<label for="axr-default-expiry">' . esc_html__( 'Expire after', 'axle-review' ) . '</label> ';
-		printf( '<select id="axr-default-expiry" name="%s[default_expiry]">', esc_attr( $name ) );
+		echo '<label for="axle-rv-default-expiry">' . esc_html__( 'Expire after', 'axle-review' ) . '</label> ';
+		printf( '<select id="axle-rv-default-expiry" name="%s[default_expiry]">', esc_attr( $name ) );
 		foreach ( Settings::expiry_choices() as $seconds => $label ) {
 			printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $seconds, selected( $settings['default_expiry'], $seconds, false ), esc_html( $label ) );
 		}
 		echo '</select><br>';
 		printf(
-			'<label for="axr-default-views">%1$s</label> <input type="number" id="axr-default-views" name="%2$s[default_max_views]" min="0" step="1" class="small-text" value="%3$d"> <span class="description">%4$s</span><br>',
+			'<label for="axle-rv-default-views">%1$s</label> <input type="number" id="axle-rv-default-views" name="%2$s[default_max_views]" min="0" step="1" class="small-text" value="%3$d"> <span class="description">%4$s</span><br>',
 			esc_html__( 'View limit', 'axle-review' ),
 			esc_attr( $name ),
 			(int) $settings['default_max_views'],
@@ -222,11 +222,11 @@ final class SettingsSection implements Service {
 		$status = get_option( Alerts::SLACK_STATUS );
 
 		printf(
-			'<input type="text" id="axr-slack" name="%1$s" value="%2$s" class="regular-text code" autocomplete="off" spellcheck="false" placeholder="https://hooks.slack.com/services/..." aria-describedby="axr-slack-help">',
+			'<input type="text" id="axle-rv-slack" name="%1$s" value="%2$s" class="regular-text code" autocomplete="off" spellcheck="false" placeholder="https://hooks.slack.com/services/..." aria-describedby="axle-rv-slack-help">',
 			esc_attr( Settings::SLACK_OPTION ),
 			esc_attr( Settings::mask( $url ) )
 		);
-		echo '<p class="description" id="axr-slack-help">' . esc_html__( 'Optional. An incoming webhook URL. Slack gets a message for each new reviewer note and each time someone publishes past the gate. The URL is never shown in full again.', 'axle-review' ) . '</p>';
+		echo '<p class="description" id="axle-rv-slack-help">' . esc_html__( 'Optional. An incoming webhook URL. Slack gets a message for each new reviewer note and each time someone publishes past the gate. The URL is never shown in full again.', 'axle-review' ) . '</p>';
 		if ( '' !== $url && is_array( $status ) && empty( $status['ok'] ) ) {
 			/* translators: %s: HTTP status code or error. */
 			echo '<div class="notice notice-error inline"><p>' . esc_html( sprintf( __( 'The last message to Slack failed (%s).', 'axle-review' ), $status['error'] ? (string) $status['error'] : (string) $status['code'] ) ) . '</p></div>';

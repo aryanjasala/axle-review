@@ -165,7 +165,7 @@ final class Fingerprint {
 				unset( $attrs['metadata'] );
 			}
 		}
-		unset( $attrs['axrPath'], $attrs['axrHash'] );
+		unset( $attrs['axleRvPath'], $attrs['axleRvHash'] );
 
 		return substr( md5( (string) ( $block['blockName'] ?? '' ) . '|' . wp_json_encode( $attrs ) . '|' . trim( (string) ( $block['innerHTML'] ?? '' ) ) ), 0, 12 );
 	}

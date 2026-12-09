@@ -64,7 +64,7 @@ final class MiscTest extends ReviewTestCase {
 		$this->assertSame( 0, LinkCommand::duration( 'soon' ) );
 	}
 
-	public function test_abilities_are_registered_with_their_annotations(): void {
+	public function test_only_read_only_abilities_are_registered(): void {
 		$registered = array();
 		Functions\when( 'wp_register_ability' )->alias(
 			static function ( $name, $args ) use ( &$registered ) {
@@ -73,25 +73,18 @@ final class MiscTest extends ReviewTestCase {
 		);
 		Functions\when( 'current_user_can' )->justReturn( true );
 
-		$abilities = new Abilities( new Settings(), new Links(), new Events(), new Notes(), new Gate( new Settings(), new Notes() ), $this->approvals(), new \AryanX\Axle\Review\Changes( new Gate( new Settings(), new Notes() ) ) );
+		$abilities = new Abilities( new Notes(), new Gate( new Settings(), new Notes() ) );
 		$abilities->register_abilities();
 
 		$this->assertSame(
-			array( 'list-notes', 'get-note-thread', 'add-note', 'resolve-note', 'reopen-note', 'get-publish-readiness', 'get-review-state', 'list-review-links', 'create-review-link', 'revoke-review-link', 'request-change-review', 'publish-change', 'discard-change', 'undo-change' ),
+			array( 'list-notes', 'get-note-thread', 'get-publish-readiness' ),
 			array_map( static fn( $name ) => substr( $name, strlen( 'axle-review/' ) ), array_keys( $registered ) )
 		);
-		$this->assertTrue( $registered['axle-review/list-notes']['annotations']['readonly'] );
-		$this->assertTrue( $registered['axle-review/get-review-state']['annotations']['readonly'] );
-		$this->assertArrayNotHasKey( 'axle-review/approve-draft', $registered, 'Only a reviewer can approve.' );
-		$this->assertTrue( $registered['axle-review/resolve-note']['annotations']['idempotent'] );
-		$this->assertTrue( $registered['axle-review/revoke-review-link']['annotations']['destructive'] );
-		$this->assertFalse( $registered['axle-review/add-note']['annotations']['destructive'] );
-		$this->assertFalse( $registered['axle-review/request-change-review']['annotations']['destructive'] );
-		$this->assertTrue( $registered['axle-review/publish-change']['annotations']['destructive'] );
-		$this->assertFalse( $registered['axle-review/publish-change']['annotations']['readonly'] );
-		$this->assertTrue( $registered['axle-review/discard-change']['annotations']['idempotent'] );
-		$this->assertTrue( $registered['axle-review/undo-change']['annotations']['destructive'] );
-		$this->assertTrue( $registered['axle-review/add-note']['mcp']['public'] );
+		foreach ( $registered as $name => $meta ) {
+			$this->assertTrue( $meta['annotations']['readonly'], $name . ' only reads.' );
+			$this->assertTrue( $meta['annotations']['idempotent'], $name );
+		}
+		$this->assertTrue( $registered['axle-review/list-notes']['mcp']['public'] );
 	}
 
 	public function test_publishing_or_trashing_revokes_links(): void {

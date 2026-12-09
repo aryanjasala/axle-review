@@ -1,26 +1,26 @@
 /* Layout that only this plugin needs. Components come from axle-ui.css.
    Directions are logical, so the file serves right-to-left sites too. */
 
-.axr-filter-post {
+.axle-rv-filter-post {
 	margin-inline-start: 4px;
 }
 
 /* Notes: the note and its inline reply get most of the width, as the comment does on core's Comments screen. */
-.axr-inbox .wp-list-table .column-note {
+.axle-rv-inbox .wp-list-table .column-note {
 	width: 36%;
 }
 
-.axr-inbox .wp-list-table .column-age,
-.axr-inbox .wp-list-table .column-replies,
-.axr-inbox .wp-list-table .column-status {
+.axle-rv-inbox .wp-list-table .column-age,
+.axle-rv-inbox .wp-list-table .column-replies,
+.axle-rv-inbox .wp-list-table .column-status {
 	width: 8%;
 }
 
-.axr-note-text {
+.axle-rv-note-text {
 	margin: 0 0 4px;
 }
 
-.axr-reply summary {
+.axle-rv-reply summary {
 	display: inline-block;
 	min-height: 24px;
 	padding: 4px 0;
@@ -28,18 +28,18 @@
 	cursor: pointer;
 }
 
-.axr-reply textarea {
+.axle-rv-reply textarea {
 	display: block;
 	width: 100%;
 	margin: 6px 0;
 }
 
-.axr-hidden-form {
+.axle-rv-hidden-form {
 	display: none;
 }
 
-.axr-links .axle-empty,
-.axr-inbox .axle-empty {
+.axle-rv-links .axle-empty,
+.axle-rv-inbox .axle-empty {
 	margin: 8px 0 16px;
 }
 

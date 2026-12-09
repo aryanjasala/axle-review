@@ -33,7 +33,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 
 ## Features
 
-- **Review links** from the editor's "Share for review" panel, the posts list, WP-CLI or an ability: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
+- **Review links** from the editor's "Share for review" panel, the posts list or WP-CLI: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
 - **Activity per link**: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or **pause every link** at once after a leak
 - **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
 - **Links die on their own** when the post is published, made private or trashed, and when the person who made them is deleted
@@ -46,7 +46,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 - **Dashboard > Notes**: every note on the site, and the Review links you shared, in one menu item. Unresolved, Mentions me (7.1+), On my posts, From reviewers, Resolved, All, Review links. Reply, resolve and reopen from the list, bulk resolve, and a Notes column on the posts list
 - **Publish gate** (off by default): a post with open notes cannot be published or scheduled. Optionally it also needs a number of approvals, and ignores approvals given to an older version. Editors can publish anyway with a reason, which is logged on the post
 - **Alerts**: instant email, an hourly or daily digest, or nothing, per user, for reviewer notes and replies to your notes. Optional Slack webhook
-- **Abilities** so an AI agent can read notes, leave notes on blocks, check publish readiness and read the review state (agents can never approve for a reviewer); **WP-CLI** for everything; **privacy** export and erase; a **Site Health** check that spots page caches serving review pages
+- **Read-only abilities** so an AI agent can read notes and check publish readiness (no ability changes anything or approves for a reviewer); **WP-CLI** for everything; **privacy** export and erase; a **Site Health** check that spots page caches serving review pages
 
 ## Install
 

@@ -1,131 +1,131 @@
 /* Axle Review: editor panels. */
-.axr-links,
-.axr-gate-notes,
-.axr-activity {
+.axle-rv-links,
+.axle-rv-gate-notes,
+.axle-rv-activity {
 	margin: 0 0 12px;
 	padding: 0;
 	list-style: none;
 }
 
-.axr-link {
+.axle-rv-link {
 	margin: 0 0 12px;
 	padding: 0 0 8px;
 	border-bottom: 1px solid rgba( 0, 0, 0, 0.1 );
 }
 
-.axr-link p {
+.axle-rv-link p {
 	margin: 0 0 4px;
 }
 
-.axr-link__status,
-.axr-link__meta,
-.axr-muted {
+.axle-rv-link__status,
+.axle-rv-link__meta,
+.axle-rv-muted {
 	opacity: 0.8;
 }
 
-.axr-link--revoked .axr-link__head,
-.axr-link--expired .axr-link__head {
+.axle-rv-link--revoked .axle-rv-link__head,
+.axle-rv-link--expired .axle-rv-link__head {
 	opacity: 0.8;
 }
 
-.axr-link__actions {
+.axle-rv-link__actions {
 	display: flex;
 	gap: 12px;
 }
 
-.axr-create .components-base-control {
+.axle-rv-create .components-base-control {
 	margin-bottom: 12px;
 }
 
-.axr-create__title {
+.axle-rv-create__title {
 	margin: 16px 0 8px;
 	font-size: 13px;
 	font-weight: 600;
 }
 
-.axr-new-url {
+.axle-rv-new-url {
 	margin: 0 0 12px;
 }
 
-.axr-new-url .components-base-control {
+.axle-rv-new-url .components-base-control {
 	margin: 8px 0;
 }
 
-.axr-share__all {
+.axle-rv-share__all {
 	margin: 12px 0 0;
 }
 
-.axr-share__all a {
+.axle-rv-share__all a {
 	display: inline-block;
 	padding: 4px 0;
 	line-height: 1.5;
 }
 
-.axr-gate-notes li {
+.axle-rv-gate-notes li {
 	margin: 0 0 8px;
 }
 
-.axr-override {
+.axle-rv-override {
 	margin-top: 12px;
 }
 
-.axr-decisions,
-.axr-changes-list {
+.axle-rv-decisions,
+.axle-rv-changes-list {
 	margin: 8px 0;
 	padding: 0;
 	list-style: none;
 }
 
-.axr-changes-list {
+.axle-rv-changes-list {
 	padding-left: 16px;
 	list-style: disc;
 }
 
-.axr-decision {
+.axle-rv-decision {
 	margin: 0 0 12px;
 	padding: 0 0 12px;
 	border-bottom: 1px solid rgba( 0, 0, 0, 0.1 );
 }
 
-.axr-decision p {
+.axle-rv-decision p {
 	margin: 4px 0;
 }
 
-.axr-decision__state {
+.axle-rv-decision__state {
 	font-weight: 600;
 }
 
-.axr-state__text {
+.axle-rv-state__text {
 	margin: 0 0 8px;
 }
 
-.axr-confirm-modal__actions {
+.axle-rv-confirm-modal__actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
 	margin-top: 16px;
 }
 
-.axr-change {
+.axle-rv-change {
 	margin: 0 0 16px;
 }
 
-.axr-change p {
+.axle-rv-change p {
 	margin: 0 0 8px;
 }
 
-.axr-change__actions {
+.axle-rv-change__actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 12px;
 }
 
-.axr-create-modal .axr-create__more {
+.axle-rv-create-modal .axle-rv-create__more {
 	margin: 0 0 16px;
 }
 
-.axr-create-modal .components-base-control,
-.axr-create-modal .components-toggle-control {
+.axle-rv-create-modal .components-base-control,
+.axle-rv-create-modal .components-toggle-control {
 	margin-bottom: 16px;
 }

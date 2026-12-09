@@ -5,7 +5,7 @@
  *  - the pre-publish panel listing open notes and missing approvals when the publish gate is on;
  *  - a watcher that puts reviewers' new notes on their blocks while the editor is open,
  *    so the next save keeps them;
- *  - ?axr_note=<id> in the URL selects the block that note is on.
+ *  - ?axle_rv_note=<id> in the URL selects the block that note is on.
  *
  * Hooks (wp.hooks, namespace axleReview), read when used:
  *  - filter axleReview.expiryChoices ( choices ): [ { value: seconds, label } ].
@@ -98,11 +98,11 @@
 	function Confirm( { title, message, label, onConfirm, onCancel } ) {
 		return el(
 			Modal,
-			{ title, onRequestClose: onCancel, size: 'small', className: 'axr-confirm-modal' },
+			{ title, onRequestClose: onCancel, size: 'small', className: 'axle-rv-confirm-modal' },
 			el( 'p', null, message ),
 			el(
 				'div',
-				{ className: 'axr-confirm-modal__actions' },
+				{ className: 'axle-rv-confirm-modal__actions' },
 				el( Button, { variant: 'secondary', onClick: onCancel }, __( 'Cancel', 'axle-review' ) ),
 				el( Button, { variant: 'primary', isDestructive: true, onClick: onConfirm }, label )
 			)
@@ -229,11 +229,11 @@
 			return el( Spinner );
 		}
 		if ( ! events.length ) {
-			return el( 'p', { className: 'axr-muted' }, __( 'Nobody has opened this link yet.', 'axle-review' ) );
+			return el( 'p', { className: 'axle-rv-muted' }, __( 'Nobody has opened this link yet.', 'axle-review' ) );
 		}
 		return el(
 			'ul',
-			{ className: 'axr-activity' },
+			{ className: 'axle-rv-activity' },
 			events.slice( 0, 20 ).map( ( event ) => el( 'li', { key: event.id }, ( EVENTS[ event.type ] || event.type ) + ', ', el( Time, { iso: event.created_at } ), event.browser ? ', ' + event.browser : '' ) )
 		);
 	}
@@ -248,12 +248,12 @@
 
 		return el(
 			'li',
-			{ className: 'axr-link axr-link--' + link.status },
-			el( 'p', { className: 'axr-link__head' }, el( 'strong', null, link.label || sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), link.id ) ), ' ', el( 'span', { className: 'axr-link__status' }, STATUS[ link.status ] || link.status ) ),
-			el( 'p', { className: 'axr-link__meta' }, [ views, notes, link.email ].filter( Boolean ).join( ', ' ) + ', ', el( Time, { iso: link.expires_at, format: expiry } ) ),
+			{ className: 'axle-rv-link axle-rv-link--' + link.status },
+			el( 'p', { className: 'axle-rv-link__head' }, el( 'strong', null, link.label || sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), link.id ) ), ' ', el( 'span', { className: 'axle-rv-link__status' }, STATUS[ link.status ] || link.status ) ),
+			el( 'p', { className: 'axle-rv-link__meta' }, [ views, notes, link.email ].filter( Boolean ).join( ', ' ) + ', ', el( Time, { iso: link.expires_at, format: expiry } ) ),
 			el(
 				'p',
-				{ className: 'axr-link__actions' },
+				{ className: 'axle-rv-link__actions' },
 				el( Button, { variant: 'link', onClick: () => setOpen( ! open ), 'aria-expanded': open }, __( 'Activity', 'axle-review' ) ),
 				'revoked' !== link.status && el( Button, { variant: 'link', isDestructive: true, onClick: () => onRevoke( link ) }, __( 'Revoke', 'axle-review' ) )
 			),
@@ -325,14 +325,14 @@
 		return el(
 			Fragment,
 			null,
-			el( Button, { variant: 'secondary', className: 'axr-create__open', onClick: () => setOpen( true ) }, __( 'Create a review link', 'axle-review' ) ),
+			el( Button, { variant: 'secondary', className: 'axle-rv-create__open', onClick: () => setOpen( true ) }, __( 'Create a review link', 'axle-review' ) ),
 			open &&
 				el(
 					Modal,
-					{ title: __( 'Create a review link', 'axle-review' ), onRequestClose: close, className: 'axr-create-modal', size: 'medium' },
+					{ title: __( 'Create a review link', 'axle-review' ), onRequestClose: close, className: 'axle-rv-create-modal', size: 'medium' },
 					el(
 						'form',
-						{ className: 'axr-create', onSubmit: create },
+						{ className: 'axle-rv-create', onSubmit: create },
 						error && el( Notice, { status: 'error', isDismissible: false }, error ),
 						el( TextControl, { label: __( 'Label', 'axle-review' ), help: __( 'Who it is for, such as "Legal".', 'axle-review' ), value: label, onChange: setLabel, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 						el( SelectControl, { label: __( 'Expires after', 'axle-review' ), value: expires, options: choices, onChange: setExpires, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
@@ -340,7 +340,7 @@
 						more &&
 							el(
 								'div',
-								{ className: 'axr-create__more' },
+								{ className: 'axle-rv-create__more' },
 								el( TextControl, { label: __( 'Only this person can open it', 'axle-review' ), help: __( 'Their email address. We email them the link, and they need a one-time code sent to this address to open it. Leave empty for anyone with the link.', 'axle-review' ), type: 'email', value: email, onChange: setEmail, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 								el( SelectControl, { label: __( 'Opens', 'axle-review' ), value: views, options: viewChoices, onChange: setViews, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 								el( TextControl, { label: __( 'Password (optional)', 'axle-review' ), type: 'password', autoComplete: 'new-password', value: password, onChange: setPassword, __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
@@ -349,9 +349,9 @@
 							),
 						el(
 							'div',
-							{ className: 'axr-confirm-modal__actions' },
+							{ className: 'axle-rv-confirm-modal__actions' },
 							el( Button, { variant: 'tertiary', onClick: close }, __( 'Cancel', 'axle-review' ) ),
-							el( Button, { variant: 'primary', type: 'submit', className: 'axr-create__submit', isBusy: busy, disabled: busy }, __( 'Create link', 'axle-review' ) )
+							el( Button, { variant: 'primary', type: 'submit', className: 'axle-rv-create__submit', isBusy: busy, disabled: busy }, __( 'Create link', 'axle-review' ) )
 						)
 					)
 				)
@@ -373,7 +373,7 @@
 		};
 		return el(
 			'div',
-			{ className: 'axr-new-url' },
+			{ className: 'axle-rv-new-url' },
 			el( Notice, { status: 'success', isDismissible: false }, again ? __( 'The reviewer has a new link. Copy it now: it is not shown again, and the old link no longer works.', 'axle-review' ) : __( 'Link created. Copy it now: it is not shown again.', 'axle-review' ) ),
 			el( TextControl, { label: __( 'Review link', 'axle-review' ), value: result.url, readOnly: true, onChange: () => {}, onFocus: ( event ) => event.target.select(), __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 			el( Button, { variant: 'secondary', onClick: copy }, copied ? __( 'Copied', 'axle-review' ) : __( 'Copy link', 'axle-review' ) ),
@@ -394,7 +394,7 @@
 		}
 		return el(
 			'ul',
-			{ className: 'axr-changes-list' },
+			{ className: 'axle-rv-changes-list' },
 			parts.slice( 0, 12 ).map( ( text, index ) => el( 'li', { key: index }, text ) ),
 			parts.length > 12 && el( 'li', { key: 'more' }, sprintf( /* translators: %d: number of further changes. */ __( 'and %d more', 'axle-review' ), parts.length - 12 ) )
 		);
@@ -406,20 +406,20 @@
 
 		return el(
 			'li',
-			{ className: 'axr-decision' },
+			{ className: 'axle-rv-decision' },
 			el(
 				'p',
-				{ className: 'axr-decision__head' },
+				{ className: 'axle-rv-decision__head' },
 				el( 'strong', null, item.reviewer || item.label ),
 				' ',
-				item.decision ? el( 'span', { className: 'axr-decision__state axr-decision__state--' + tone }, DECISION[ item.decision ] || item.decision ) : el( 'span', { className: 'axr-decision__state' }, __( 'No answer yet', 'axle-review' ) ),
+				item.decision ? el( 'span', { className: 'axle-rv-decision__state axle-rv-decision__state--' + tone }, DECISION[ item.decision ] || item.decision ) : el( 'span', { className: 'axle-rv-decision__state' }, __( 'No answer yet', 'axle-review' ) ),
 				item.decided && el( Fragment, null, ' ', el( Time, { iso: item.decided } ) )
 			),
-			item.comment && el( 'p', { className: 'axr-decision__comment' }, item.comment ),
-			edited && el( 'p', { className: 'axr-decision__edited' }, el( 'strong', null, edited ), item.changes ? ':' : '' ),
+			item.comment && el( 'p', { className: 'axle-rv-decision__comment' }, item.comment ),
+			edited && el( 'p', { className: 'axle-rv-decision__edited' }, el( 'strong', null, edited ), item.changes ? ':' : '' ),
 			item.changes && el( ChangeList, { changes: item.changes } ),
-			item.asked && el( 'p', { className: 'axr-muted' }, __( 'Asked to look again', 'axle-review' ), ' ', el( Time, { iso: item.asked } ) ),
-			item.can_ask && el( 'p', { className: 'axr-decision__actions' }, el( Button, { variant: 'secondary', onClick: () => onAsk( item ) }, __( 'Ask again', 'axle-review' ) ) )
+			item.asked && el( 'p', { className: 'axle-rv-muted' }, __( 'Asked to look again', 'axle-review' ), ' ', el( Time, { iso: item.asked } ) ),
+			item.can_ask && el( 'p', { className: 'axle-rv-decision__actions' }, el( Button, { variant: 'secondary', onClick: () => onAsk( item ) }, __( 'Ask again', 'axle-review' ) ) )
 		);
 	}
 
@@ -467,9 +467,9 @@
 		return el(
 			Fragment,
 			null,
-			el( 'p', { className: 'axr-state__text', role: 'status' }, el( 'strong', null, state.text || __( 'Nobody was asked to review this draft yet.', 'axle-review' ) ) ),
+			el( 'p', { className: 'axle-rv-state__text', role: 'status' }, el( 'strong', null, state.text || __( 'Nobody was asked to review this draft yet.', 'axle-review' ) ) ),
 			! state.revisions && el( Notice, { status: 'info', isDismissible: false }, __( 'Revisions are off for this post. Reviewers who come back still see which blocks changed, but not what the blocks said before.', 'axle-review' ) ),
-			state.decisions.length > 0 && el( 'ul', { className: 'axr-decisions' }, state.decisions.map( ( item ) => el( Decision, { key: item.link, item, onAsk: setAsking } ) ) ),
+			state.decisions.length > 0 && el( 'ul', { className: 'axle-rv-decisions' }, state.decisions.map( ( item ) => el( Decision, { key: item.link, item, onAsk: setAsking } ) ) ),
 			asking &&
 				el( Confirm, {
 					title: __( 'Ask this reviewer again', 'axle-review' ),
@@ -606,9 +606,9 @@
 				null,
 				el(
 					'div',
-					{ className: 'axr-change' },
-					el( 'p', { className: 'axr-change__text' }, el( 'strong', null, live && live.title ? sprintf( /* translators: %s: title of the live page. */ __( 'A change to "%s"', 'axle-review' ), live.title ) : __( 'A change to a live page', 'axle-review' ) ) ),
-					el( 'p', { className: 'axr-muted' }, __( 'The live page does not change until you publish the change. Share this copy with a review link first.', 'axle-review' ) ),
+					{ className: 'axle-rv-change' },
+					el( 'p', { className: 'axle-rv-change__text' }, el( 'strong', null, live && live.title ? sprintf( /* translators: %s: title of the live page. */ __( 'A change to "%s"', 'axle-review' ), live.title ) : __( 'A change to a live page', 'axle-review' ) ) ),
+					el( 'p', { className: 'axle-rv-muted' }, __( 'The live page does not change until you publish the change. Share this copy with a review link first.', 'axle-review' ) ),
 					live && live.url && el( 'p', null, el( 'a', { href: live.url, target: '_blank', rel: 'noopener noreferrer' }, __( 'View the live page', 'axle-review' ) ) ),
 					state.liveChanged && el( Notice, { status: 'warning', isDismissible: false }, __( 'The live page was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' ) ),
 					notice,
@@ -618,14 +618,14 @@
 						! gate.override &&
 						el(
 							'div',
-							{ className: 'axr-override' },
+							{ className: 'axle-rv-override' },
 							el( TextareaControl, { label: __( 'Reason to publish anyway', 'axle-review' ), value: reason, onChange: setReason, __nextHasNoMarginBottom: true } ),
 							el( Button, { variant: 'secondary', onClick: override, disabled: !! busy || ! reason.trim(), isBusy: 'override' === busy }, __( 'Publish the change anyway', 'axle-review' ) )
 						),
 					el(
 						'p',
-						{ className: 'axr-change__actions' },
-						state.canPublish && ( ! blocked || gate.override ) && el( Button, { variant: 'primary', className: 'axr-change__publish', onClick: () => setConfirm( 'publish' ), disabled: !! busy, isBusy: 'publish' === busy }, __( 'Publish the change', 'axle-review' ) ),
+						{ className: 'axle-rv-change__actions' },
+						state.canPublish && ( ! blocked || gate.override ) && el( Button, { variant: 'primary', className: 'axle-rv-change__publish', onClick: () => setConfirm( 'publish' ), disabled: !! busy, isBusy: 'publish' === busy }, __( 'Publish the change', 'axle-review' ) ),
 						el( Button, { variant: 'link', isDestructive: true, onClick: () => setConfirm( 'discard' ), disabled: !! busy }, __( 'Discard this copy', 'axle-review' ) )
 					)
 				),
@@ -662,23 +662,23 @@
 			null,
 			el(
 				'div',
-				{ className: 'axr-change' },
+				{ className: 'axle-rv-change' },
 				notice,
 				state.copy
 					? el(
 							Fragment,
 							null,
-							el( 'p', { className: 'axr-change__text' }, el( 'strong', null, __( 'A change to this page is in review.', 'axle-review' ) ) ),
-							state.copy.editUrl ? el( 'p', null, el( 'a', { href: state.copy.editUrl }, __( 'Open the working copy', 'axle-review' ) ) ) : el( 'p', { className: 'axr-muted' }, __( 'Someone else is working on it.', 'axle-review' ) )
+							el( 'p', { className: 'axle-rv-change__text' }, el( 'strong', null, __( 'A change to this page is in review.', 'axle-review' ) ) ),
+							state.copy.editUrl ? el( 'p', null, el( 'a', { href: state.copy.editUrl }, __( 'Open the working copy', 'axle-review' ) ) ) : el( 'p', { className: 'axle-rv-muted' }, __( 'Someone else is working on it.', 'axle-review' ) )
 					  )
 					: state.canRequest &&
 					  el(
 							Fragment,
 							null,
-							el( 'p', { className: 'axr-muted' }, __( 'This page is live, so it has no review links. To have a change reviewed first, work on a copy: reviewers see what changed, and one click puts it live.', 'axle-review' ) ),
-							el( Button, { variant: 'secondary', className: 'axr-change__request', onClick: request, disabled: !! busy, isBusy: 'request' === busy }, __( 'Ask for review of a change', 'axle-review' ) )
+							el( 'p', { className: 'axle-rv-muted' }, __( 'This page is live, so it has no review links. To have a change reviewed first, work on a copy: reviewers see what changed, and one click puts it live.', 'axle-review' ) ),
+							el( Button, { variant: 'secondary', className: 'axle-rv-change__request', onClick: request, disabled: !! busy, isBusy: 'request' === busy }, __( 'Ask for review of a change', 'axle-review' ) )
 					  ),
-				state.undo && state.undo.available && el( 'p', { className: 'axr-change__undo' }, __( 'A reviewed change went live', 'axle-review' ), ' ', el( Time, { iso: state.undo.time } ), '. ', el( Button, { variant: 'link', onClick: () => ( state.undo.edited ? setConfirm( 'undo-edited' ) : setConfirm( 'undo' ) ), disabled: !! busy }, __( 'Undo that change', 'axle-review' ) ) )
+				state.undo && state.undo.available && el( 'p', { className: 'axle-rv-change__undo' }, __( 'A reviewed change went live', 'axle-review' ), ' ', el( Time, { iso: state.undo.time } ), '. ', el( Button, { variant: 'link', onClick: () => ( state.undo.edited ? setConfirm( 'undo-edited' ) : setConfirm( 'undo' ) ), disabled: !! busy }, __( 'Undo that change', 'axle-review' ) ) )
 			),
 			'undo' === confirm &&
 				el( Confirm, {
@@ -747,7 +747,7 @@
 				Fragment,
 				null,
 				'trash' !== status && el( ChangesPanel, { postId, status, saving } ),
-				el( 'p', { className: 'axr-muted' }, __( 'Review links stop working once a post is published, private or in the trash.', 'axle-review' ) )
+				el( 'p', { className: 'axle-rv-muted' }, __( 'Review links stop working once a post is published, private or in the trash.', 'axle-review' ) )
 			);
 		} else if ( error ) {
 			body = el( Notice, { status: 'error', isDismissible: false }, error );
@@ -784,8 +784,8 @@
 				} ),
 				created && el( NewUrl, { result: created, again } ),
 				data.links.length
-					? el( 'ul', { className: 'axr-links' }, data.links.map( ( link ) => el( LinkItem, { key: link.id, link, onRevoke: setRevoking } ) ) )
-					: el( 'p', { className: 'axr-muted' }, __( 'No review links yet. Create one to let someone without an account read this draft, leave notes on it and approve it.', 'axle-review' ) ),
+					? el( 'ul', { className: 'axle-rv-links' }, data.links.map( ( link ) => el( LinkItem, { key: link.id, link, onRevoke: setRevoking } ) ) )
+					: el( 'p', { className: 'axle-rv-muted' }, __( 'No review links yet. Create one to let someone without an account read this draft, leave notes on it and approve it.', 'axle-review' ) ),
 				live.length > 1 && el( PanelRow, null, el( Button, { variant: 'secondary', isDestructive: true, onClick: () => setRevoking( 'all' ) }, __( 'Revoke all links', 'axle-review' ) ) ),
 				revoking &&
 					el( Confirm, {
@@ -805,11 +805,11 @@
 						load();
 					},
 				} ),
-				el( 'p', { className: 'axr-share__all' }, el( 'a', { href: config.linksUrl }, __( 'All review links', 'axle-review' ) ) )
+				el( 'p', { className: 'axle-rv-share__all' }, el( 'a', { href: config.linksUrl }, __( 'All review links', 'axle-review' ) ) )
 			);
 		}
 
-		return el( PluginDocumentSettingPanel, { name: 'axle-review-share', title: __( 'Share for review', 'axle-review' ), className: 'axr-share' }, body );
+		return el( PluginDocumentSettingPanel, { name: 'axle-review-share', title: __( 'Share for review', 'axle-review' ), className: 'axle-rv-share' }, body );
 	}
 
 	/* Pre-publish: open notes */
@@ -848,11 +848,11 @@
 
 		return el(
 			PluginPrePublishPanel,
-			{ title: data.notes.length ? __( 'Open notes', 'axle-review' ) : __( 'Approvals', 'axle-review' ), initialOpen: true, className: 'axr-gate-panel' },
+			{ title: data.notes.length ? __( 'Open notes', 'axle-review' ) : __( 'Approvals', 'axle-review' ), initialOpen: true, className: 'axle-rv-gate-panel' },
 			el( Notice, { status: data.override ? 'info' : 'warning', isDismissible: false }, data.override ? ( data.notes.length ? __( 'You chose to publish with open notes.', 'axle-review' ) : __( 'You chose to publish without enough approvals.', 'axle-review' ) ) : data.message ),
 			el(
 				'ul',
-				{ className: 'axr-gate-notes' },
+				{ className: 'axle-rv-gate-notes' },
 				data.notes.map( ( note ) =>
 					el(
 						'li',
@@ -869,7 +869,7 @@
 				! data.override &&
 				el(
 					'div',
-					{ className: 'axr-override' },
+					{ className: 'axle-rv-override' },
 					el( TextareaControl, { label: data.notes.length ? __( 'Reason to publish with open notes', 'axle-review' ) : __( 'Reason to publish without enough approvals', 'axle-review' ), value: reason, onChange: setReason, __nextHasNoMarginBottom: true } ),
 					el( Button, { variant: 'secondary', isDestructive: true, onClick: override, disabled: busy || ! reason.trim(), isBusy: busy }, data.notes.length ? __( 'Publish with open notes', 'axle-review' ) : __( 'Publish without enough approvals', 'axle-review' ) )
 				),
@@ -883,8 +883,8 @@
 
 	registerPlugin( 'axle-review', { render: Root, icon: null } );
 
-	/* Start the watcher, and open ?axr_note= once the blocks are in. */
-	const wanted = new URLSearchParams( window.location.search ).get( 'axr_note' );
+	/* Start the watcher, and open ?axle_rv_note= once the blocks are in. */
+	const wanted = new URLSearchParams( window.location.search ).get( 'axle_rv_note' );
 	let tries = 0;
 	const opener = window.setInterval( () => {
 		tries++;

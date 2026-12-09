@@ -156,7 +156,7 @@ final class Plugin {
 		$this->gate      = new Gate( $this->settings, $this->notes, $this->approvals );
 		$this->alerts    = new Alerts();
 		$this->changes   = new Changes( $this->gate );
-		$this->abilities = new Abilities( $this->settings, $this->links, $this->events, $this->notes, $this->gate, $this->approvals, $this->changes );
+		$this->abilities = new Abilities( $this->notes, $this->gate );
 	}
 
 	/**

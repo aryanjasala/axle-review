@@ -49,8 +49,9 @@ final class Links {
 		$expires   = (int) ( $args['expires'] ?? 0 );
 		$expires   = max( MINUTE_IN_SECONDS, min( Settings::max_expiry(), $expires > 0 ? $expires : 7 * DAY_IN_SECONDS ) );
 		$max_views = max( 0, min( 100000, (int) ( $args['max_views'] ?? 0 ) ) );
-		$password  = isset( $args['password'] ) ? (string) $args['password'] : '';
 		$token     = self::new_token();
+		// Sanitized like any text field, here and where a reviewer types it, so the two match.
+		$password = isset( $args['password'] ) ? sanitize_text_field( (string) $args['password'] ) : '';
 
 		$row = array(
 			'post_id'       => (int) $post->ID,

@@ -18,7 +18,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 
 **Review links:**
 
-* Create links from the "Share for review" panel in the editor, under a draft in the posts list, with WP-CLI or with an ability.
+* Create links from the "Share for review" panel in the editor, under a draft in the posts list, or with WP-CLI.
 * Expiry from one hour to 30 days, a view limit (open once, a few times, or unlimited), an optional password, and an optional email lock ("Only this person can open it"): the reviewer gets a one-time code at that address, so a forwarded link is no use to anyone else.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
@@ -31,7 +31,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * Links stop when a post is published, so the most common job, changing a live page, used to get no review. Choose "Ask for review of a change" on a published post and you get a working copy: a draft that points to the live page.
 * Share the copy with a review link like any draft. Reviewers see it with changes marked from the live page, and the publish gate waits for approvals and open notes.
 * "Publish the change" puts it live in one click. The page keeps its address, comments and categories, takes the copy's content, custom fields and featured image, and the copy's notes move over. The version that was live is kept, and "Undo that change" brings it back.
-* If someone edited the live page after the copy was made, publishing asks first. It works from WP-CLI and with abilities too.
+* If someone edited the live page after the copy was made, publishing asks first. It works from WP-CLI too.
 
 **Reviewing:**
 
@@ -78,7 +78,7 @@ Reviewers leave a name, a note, an answer with a comment, and sometimes an email
 
 = For developers =
 
-Every default, limit and message has a filter, and every event fires an action. The editor and the review page have JavaScript hooks too. Abilities let an AI agent read notes, leave notes on blocks, check whether a post is ready to publish and read the review state. No ability can approve for a reviewer. The full list is in [the reference](https://github.com/aryanjasala/axle-review/blob/main/docs/REFERENCE.md).
+Every default, limit and message has a filter, and every event fires an action. The editor and the review page have JavaScript hooks too. Read-only abilities let an AI agent read notes and check whether a post is ready to publish. No ability changes anything, and none can approve for a reviewer. The full list is in [the reference](https://github.com/aryanjasala/axle-review/blob/main/docs/REFERENCE.md).
 
 == External services ==
 

@@ -87,8 +87,8 @@ final class Anchor {
 	}
 
 	/**
-	 * Adds the path and hash to every block's attributes as axrPath and
-	 * axrHash, for the review render.
+	 * Adds the path and hash to every block's attributes as axleRvPath and
+	 * axleRvHash, for the review render.
 	 *
 	 * @param array  $blocks Parsed blocks.
 	 * @param string $prefix Path of the parent.
@@ -103,8 +103,8 @@ final class Anchor {
 
 			$path                          = '' === $prefix ? (string) $index : $prefix . '.' . $index;
 			$attrs                         = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-			$attrs['axrPath']              = $path;
-			$attrs['axrHash']              = self::hash( $block );
+			$attrs['axleRvPath']           = $path;
+			$attrs['axleRvHash']           = self::hash( $block );
 			$blocks[ $key ]['attrs']       = $attrs;
 			$blocks[ $key ]['innerBlocks'] = self::mark( (array) ( $block['innerBlocks'] ?? array() ), $path );
 			++$index;

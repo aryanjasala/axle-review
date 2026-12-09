@@ -45,14 +45,14 @@ final class Profile implements Service {
 			'off'     => __( 'Off', 'axle-review' ),
 		);
 
-		echo '<div class="axr-profile" id="axle-review"><h2>' . esc_html__( 'Notes', 'axle-review' ) . '</h2>';
-		echo '<table class="form-table" role="presentation"><tr><th scope="row"><label for="axr-notify">' . esc_html__( 'Note emails', 'axle-review' ) . '</label></th><td>';
-		echo '<select id="axr-notify" name="axle_review_notify" aria-describedby="axr-notify-help">';
+		echo '<div class="axle-rv-profile" id="axle-review"><h2>' . esc_html__( 'Notes', 'axle-review' ) . '</h2>';
+		echo '<table class="form-table" role="presentation"><tr><th scope="row"><label for="axle-rv-notify">' . esc_html__( 'Note emails', 'axle-review' ) . '</label></th><td>';
+		echo '<select id="axle-rv-notify" name="axle_review_notify" aria-describedby="axle-rv-notify-help">';
 		foreach ( $choices as $value => $label ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $value ), selected( $current, $value, false ), esc_html( $label ) );
 		}
 		echo '</select>';
-		echo '<p class="description" id="axr-notify-help">' . esc_html__( 'Emails about notes reviewers leave on your posts and replies to notes you started. Digests also list notes that mention you. WordPress itself still emails you about mentions and notes on your posts as they happen.', 'axle-review' ) . '</p>';
+		echo '<p class="description" id="axle-rv-notify-help">' . esc_html__( 'Emails about notes reviewers leave on your posts and replies to notes you started. Digests also list notes that mention you. WordPress itself still emails you about mentions and notes on your posts as they happen.', 'axle-review' ) . '</p>';
 		echo '</td></tr></table></div>';
 	}
 

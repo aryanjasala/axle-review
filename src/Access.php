@@ -584,6 +584,7 @@ final class Access {
 			return new \WP_Error( 'axle_review_locked', __( 'Too many tries. Wait 15 minutes and try again.', 'axle-review' ) );
 		}
 
+		$password = sanitize_text_field( $password );
 		if ( '' !== $password && wp_check_password( $password, (string) $link['password_hash'] ) ) {
 			$this->clear_fails();
 			return true;

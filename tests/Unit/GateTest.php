@@ -111,6 +111,41 @@ final class GateTest extends ReviewTestCase {
 		$this->assertArrayHasKey( 'axle_review_gate_notice_1', $this->transients );
 	}
 
+	public function test_the_held_notice_waits_for_the_screen_of_the_post(): void {
+		$this->transients['axle_review_gate_notice_1'] = array(
+			'message' => 'This post has 1 open note.',
+			'post'    => 42,
+		);
+		Functions\when( 'get_post' )->justReturn( $this->draft() );
+		$screen = (object) array(
+			'base'      => 'dashboard',
+			'post_type' => '',
+		);
+		Functions\when( 'get_current_screen' )->alias( static fn() => $screen );
+
+		// Another screen: nothing, and the notice waits.
+		ob_start();
+		$this->gate()->notice();
+		$this->assertSame( '', ob_get_clean() );
+		$this->assertArrayHasKey( 'axle_review_gate_notice_1', $this->transients );
+
+		// The list of another post type: nothing either.
+		$screen->base      = 'edit';
+		$screen->post_type = 'page';
+		ob_start();
+		$this->gate()->notice();
+		$this->assertSame( '', ob_get_clean() );
+
+		// The list of its post type (Quick Edit, Bulk Edit): once, and dismissible.
+		$screen->post_type = 'post';
+		ob_start();
+		$this->gate()->notice();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'This post has 1 open note.', $html );
+		$this->assertStringContainsString( 'is-dismissible', $html );
+		$this->assertArrayNotHasKey( 'axle_review_gate_notice_1', $this->transients );
+	}
+
 	public function test_an_override_needs_the_capability_and_a_reason(): void {
 		Functions\when( 'user_can' )->justReturn( true );
 		Functions\when( 'sanitize_textarea_field' )->returnArg();

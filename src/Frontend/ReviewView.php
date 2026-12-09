@@ -14,6 +14,7 @@ use AryanX\Axle\Review\Anchor;
 use AryanX\Axle\Review\Events;
 use AryanX\Axle\Review\Links;
 use AryanX\Axle\Review\Notes;
+use AryanX\Axle\Review\Request;
 use AryanX\Axle\Review\Service;
 use AryanX\Axle\Review\Settings;
 use AryanX\Axle\Review\Visits;
@@ -39,7 +40,7 @@ final class ReviewView implements Service {
 	/**
 	 * The query argument that shows step 2 of the email-code gate (the code field).
 	 */
-	public const SENT_VAR = 'axr_sent';
+	public const SENT_VAR = 'axle_rv_sent';
 
 	/**
 	 * Links.
@@ -530,8 +531,8 @@ final class ReviewView implements Service {
 		$step2 = false;
 
 		if ( 'code' === $this->state ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A display switch on a logged-out page; it shows the code field and changes nothing.
-			$step2 = isset( $_GET[ self::SENT_VAR ] );
+			// A display switch after the plugin's own redirect: it shows the code field and changes nothing.
+			$step2 = Request::has( self::SENT_VAR );
 			if ( $step2 ) {
 				$note = __( 'We sent a code. It works for a few minutes.', 'axle-review' );
 			}
@@ -539,16 +540,19 @@ final class ReviewView implements Service {
 
 		// Every gate form carries a WordPress nonce for this link and a signed,
 		// link-bound token. Both must pass before anything is sent or checked.
-		$nonce  = isset( $_POST['axr_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['axr_nonce'] ) ) : '';
+		$nonce  = isset( $_POST['axle_rv_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_nonce'] ) ) : '';
 		$valid  = $this->link && '' !== $nonce && false !== wp_verify_nonce( $nonce, self::nonce_action( (int) $this->link['id'] ) );
-		$action = isset( $_POST['axr_action'] ) ? sanitize_key( wp_unslash( $_POST['axr_action'] ) ) : '';
+		$action = isset( $_POST['axle_rv_action'] ) ? sanitize_key( wp_unslash( $_POST['axle_rv_action'] ) ) : '';
 		if ( $this->link && '' !== $action && in_array( $this->state, array( 'code', 'password' ), true ) ) {
-			$token = isset( $_POST['axr_form'] ) ? sanitize_text_field( wp_unslash( $_POST['axr_form'] ) ) : '';
+			$token = isset( $_POST['axle_rv_form'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_form'] ) ) : '';
 			if ( ! $valid || ! Access::check_form_token( (int) $this->link['id'], $token ) ) {
 				$error = __( 'The form expired. Try again.', 'axle-review' );
 				$step2 = 'verify_code' === $action;
 			} else {
-				$result = $this->handle_form( $action );
+				// Read only after the nonce and the form token passed. A password is compared, never stored or shown.
+				$code     = isset( $_POST['axle_rv_code'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_code'] ) ) : '';
+				$password = isset( $_POST['axle_rv_password'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_password'] ) ) : '';
+				$result   = $this->handle_form( $action, 'password' === $action ? $password : $code );
 				if ( true === $result ) {
 					wp_safe_redirect( Links::url( $this->token ) );
 					exit;
@@ -576,9 +580,10 @@ final class ReviewView implements Service {
 	 * Handles a gate form.
 	 *
 	 * @param string $action send_code, verify_code or password.
+	 * @param string $answer The code or the password typed, sanitized.
 	 * @return true|string|\WP_Error True to redirect to the page, SENT_VAR to redirect to step 2, or an error.
 	 */
-	private function handle_form( string $action ) {
+	private function handle_form( string $action, string $answer ) {
 		$link = (array) $this->link;
 
 		if ( 'send_code' === $action && 'code' === $this->state ) {
@@ -587,9 +592,7 @@ final class ReviewView implements Service {
 		}
 
 		if ( 'verify_code' === $action && 'code' === $this->state ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in template_redirect().
-			$code   = isset( $_POST['axr_code'] ) ? sanitize_text_field( wp_unslash( $_POST['axr_code'] ) ) : '';
-			$result = $this->access->check_code( $link, $code );
+			$result = $this->access->check_code( $link, $answer );
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
@@ -604,9 +607,7 @@ final class ReviewView implements Service {
 		}
 
 		if ( 'password' === $action && 'password' === $this->state ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Checked in template_redirect(); a password is compared, never stored or shown.
-			$password = isset( $_POST['axr_password'] ) ? (string) wp_unslash( $_POST['axr_password'] ) : '';
-			$result   = $this->access->check_password( $link, $password );
+			$result = $this->access->check_password( $link, $answer );
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
@@ -746,15 +747,14 @@ final class ReviewView implements Service {
 	}
 
 	/**
-	 * Hidden fields every gate form carries: a WordPress nonce for this link
-	 * and the signed, link-bound form token.
+	 * Prints the hidden fields every gate form carries: a WordPress nonce for
+	 * this link and the signed, link-bound form token.
 	 *
 	 * @param int $link_id Link ID.
-	 * @return string Escaped HTML.
 	 */
-	private function form_fields( int $link_id ): string {
-		return sprintf(
-			'<input type="hidden" name="axr_nonce" value="%1$s"><input type="hidden" name="axr_form" value="%2$s">',
+	private function print_form_fields( int $link_id ): void {
+		printf(
+			'<input type="hidden" name="axle_rv_nonce" value="%1$s"><input type="hidden" name="axle_rv_form" value="%2$s">',
 			esc_attr( wp_create_nonce( self::nonce_action( $link_id ) ) ),
 			esc_attr( Access::form_token( $link_id ) )
 		);
@@ -772,7 +772,7 @@ final class ReviewView implements Service {
 
 		ob_start();
 		?>
-		<p class="axr-gate__text">
+		<p class="axle-rv-gate__text">
 		<?php
 		echo esc_html(
 			'' !== $masked
@@ -782,9 +782,9 @@ final class ReviewView implements Service {
 		);
 		?>
 		</p>
-		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axr-send-form">
-			<input type="hidden" name="axr_action" value="send_code">
-			<?php echo $this->form_fields( $link_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in form_fields(). ?>
+		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axle-rv-send-form">
+			<input type="hidden" name="axle_rv_action" value="send_code">
+			<?php $this->print_form_fields( $link_id ); ?>
 			<p class="submit"><button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Email me a code', 'axle-review' ); ?></button></p>
 		</form>
 		<?php
@@ -803,18 +803,18 @@ final class ReviewView implements Service {
 
 		ob_start();
 		?>
-		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axr-code-form">
-			<input type="hidden" name="axr_action" value="verify_code">
-			<?php echo $this->form_fields( $link_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in form_fields(). ?>
+		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axle-rv-code-form">
+			<input type="hidden" name="axle_rv_action" value="verify_code">
+			<?php $this->print_form_fields( $link_id ); ?>
 			<p>
-				<label for="axr-code"><?php esc_html_e( 'Code', 'axle-review' ); ?></label>
-				<input type="text" id="axr-code" name="axr_code" class="input" inputmode="numeric" pattern="[0-9]{<?php echo (int) $length; ?>}" maxlength="<?php echo (int) $length; ?>" autocomplete="one-time-code" spellcheck="false" required autofocus>
+				<label for="axle-rv-code"><?php esc_html_e( 'Code', 'axle-review' ); ?></label>
+				<input type="text" id="axle-rv-code" name="axle_rv_code" class="input" inputmode="numeric" pattern="[0-9]{<?php echo (int) $length; ?>}" maxlength="<?php echo (int) $length; ?>" autocomplete="one-time-code" spellcheck="false" required autofocus>
 			</p>
 			<p class="submit"><button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Open the page', 'axle-review' ); ?></button></p>
 		</form>
-		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axr-resend-form">
-			<input type="hidden" name="axr_action" value="send_code">
-			<?php echo $this->form_fields( $link_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in form_fields(). ?>
+		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axle-rv-resend-form">
+			<input type="hidden" name="axle_rv_action" value="send_code">
+			<?php $this->print_form_fields( $link_id ); ?>
 			<p style="margin-top:16px"><button type="submit" class="button button-large"><?php esc_html_e( 'Send a new code', 'axle-review' ); ?></button></p>
 		</form>
 		<?php
@@ -831,13 +831,13 @@ final class ReviewView implements Service {
 	private function password_form( string $action, int $link_id ): string {
 		ob_start();
 		?>
-		<p class="axr-gate__text"><?php esc_html_e( 'This link has a password. The person who sent it can tell you what it is.', 'axle-review' ); ?></p>
-		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axr-password-form">
-			<input type="hidden" name="axr_action" value="password">
-			<?php echo $this->form_fields( $link_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in form_fields(). ?>
+		<p class="axle-rv-gate__text"><?php esc_html_e( 'This link has a password. The person who sent it can tell you what it is.', 'axle-review' ); ?></p>
+		<form method="post" action="<?php echo esc_url( $action ); ?>" id="axle-rv-password-form">
+			<input type="hidden" name="axle_rv_action" value="password">
+			<?php $this->print_form_fields( $link_id ); ?>
 			<p>
-				<label for="axr-password"><?php esc_html_e( 'Password', 'axle-review' ); ?></label>
-				<input type="password" id="axr-password" name="axr_password" class="input" autocomplete="current-password" required autofocus>
+				<label for="axle-rv-password"><?php esc_html_e( 'Password', 'axle-review' ); ?></label>
+				<input type="password" id="axle-rv-password" name="axle_rv_password" class="input" autocomplete="current-password" required autofocus>
 			</p>
 			<p class="submit"><button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Open the page', 'axle-review' ); ?></button></p>
 		</form>
@@ -871,15 +871,15 @@ final class ReviewView implements Service {
 	 */
 	public function annotate_block( $html, $block ): string {
 		$html = (string) $html;
-		if ( ! $this->link() || ! is_array( $block ) || ! isset( $block['attrs']['axrPath'] ) || '' === trim( $html ) ) {
+		if ( ! $this->link() || ! is_array( $block ) || ! isset( $block['attrs']['axleRvPath'] ) || '' === trim( $html ) ) {
 			return $html;
 		}
 
 		$tags = new \WP_HTML_Tag_Processor( $html );
 		if ( $tags->next_tag() ) {
-			$tags->set_attribute( 'data-axr-block', (string) $block['attrs']['axrPath'] );
-			$tags->set_attribute( 'data-axr-hash', (string) ( $block['attrs']['axrHash'] ?? '' ) );
-			$tags->set_attribute( 'data-axr-name', (string) ( $block['blockName'] ?? '' ) );
+			$tags->set_attribute( 'data-axle-rv-block', (string) $block['attrs']['axleRvPath'] );
+			$tags->set_attribute( 'data-axle-rv-hash', (string) ( $block['attrs']['axleRvHash'] ?? '' ) );
+			$tags->set_attribute( 'data-axle-rv-name', (string) ( $block['blockName'] ?? '' ) );
 			return $tags->get_updated_html();
 		}
 

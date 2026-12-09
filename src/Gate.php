@@ -373,24 +373,52 @@ final class Gate implements Service {
 
 		$data['post_status'] = in_array( $post->post_status, array( 'auto-draft', 'inherit' ), true ) ? 'draft' : $post->post_status;
 		if ( get_current_user_id() ) {
-			set_transient( 'axle_review_gate_notice_' . get_current_user_id(), $error->get_error_message(), MINUTE_IN_SECONDS );
+			set_transient(
+				'axle_review_gate_notice_' . get_current_user_id(),
+				array(
+					'message' => $error->get_error_message(),
+					'post'    => $post_id,
+				),
+				MINUTE_IN_SECONDS
+			);
 		}
 
 		return $data;
 	}
 
 	/**
-	 * Tells a classic-editor user why the post was not published.
+	 * Tells a classic-editor, Quick Edit or Bulk Edit user why the post was not published.
 	 */
 	public function notice(): void {
-		$key     = 'axle_review_gate_notice_' . get_current_user_id();
-		$message = get_transient( $key );
-		if ( ! is_string( $message ) || '' === $message ) {
+		self::held_notice( 'axle_review_gate_notice_' . get_current_user_id(), 'axle-rv-gate-notice' );
+	}
+
+	/**
+	 * Prints a "not published" notice saved by a save that was held back, on
+	 * the screen that save came from only: the post's edit screen, or the list
+	 * of its post type for Quick Edit and Bulk Edit. On any other screen it
+	 * waits, and it expires a minute after the save.
+	 *
+	 * @param string $key       Transient: an array with the message and the post ID.
+	 * @param string $css_class Extra class for the notice.
+	 */
+	public static function held_notice( string $key, string $css_class = '' ): void {
+		$held = get_transient( $key );
+		if ( ! is_array( $held ) || '' === (string) ( $held['message'] ?? '' ) ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$post   = get_post( (int) ( $held['post'] ?? 0 ) );
+		if ( ! $screen || ! $post || (string) $screen->post_type !== $post->post_type ) {
+			return;
+		}
+		if ( 'edit' !== $screen->base && ( 'post' !== $screen->base || Request::int( 'post' ) !== (int) $post->ID ) ) {
 			return;
 		}
 
 		delete_transient( $key );
-		printf( '<div class="notice notice-error axr-gate-notice is-dismissible"><p>%s</p></div>', esc_html( $message ) );
+		printf( '<div class="notice notice-error is-dismissible %1$s"><p>%2$s</p></div>', esc_attr( $css_class ), esc_html( (string) $held['message'] ) );
 	}
 
 	/**

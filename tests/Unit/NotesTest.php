@@ -155,7 +155,7 @@ final class NotesTest extends ReviewTestCase {
 		);
 		$this->assertSame( array( 'post', 'page' ), $editor['post_type'] );
 		$this->assertArrayNotHasKey( 'post_author__in', $editor );
-		$this->assertArrayNotHasKey( 'axr_reader', $editor );
+		$this->assertArrayNotHasKey( 'axle_rv_reader', $editor );
 
 		// An author: only their own posts.
 		$author = Notes::query_args(
@@ -207,7 +207,7 @@ final class NotesTest extends ReviewTestCase {
 			)
 		);
 		$this->assertSame( array( 'post', 'product' ), $mixed['post_type'] );
-		$this->assertSame( 7, $mixed['axr_reader']['user'] );
+		$this->assertSame( 7, $mixed['axle_rv_reader']['user'] );
 		$this->assertStringStartsWith( 'axle_review_', $mixed['cache_domain'] );
 
 		$another = Notes::query_args(

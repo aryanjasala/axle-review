@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * merge is kept as Undo, and the copy is deleted.
  *
  * The service methods do not check capabilities. Callers do, per object:
- * REST routes and abilities through the can_* helpers, WP-CLI as a trusted
+ * REST routes through the can_* helpers, WP-CLI as a trusted
  * context.
  */
 final class Changes implements Service {
@@ -977,7 +977,14 @@ final class Changes implements Service {
 
 		$data['post_status'] = 'draft';
 		if ( get_current_user_id() ) {
-			set_transient( 'axle_review_change_notice_' . get_current_user_id(), self::use_merge_message(), MINUTE_IN_SECONDS );
+			set_transient(
+				'axle_review_change_notice_' . get_current_user_id(),
+				array(
+					'message' => self::use_merge_message(),
+					'post'    => $post_id,
+				),
+				MINUTE_IN_SECONDS
+			);
 		}
 
 		return $data;
@@ -1022,17 +1029,11 @@ final class Changes implements Service {
 	}
 
 	/**
-	 * Tells a classic-editor user why the copy was not published.
+	 * Tells a classic-editor, Quick Edit or Bulk Edit user why the copy was not
+	 * published, on the screen the save came from.
 	 */
 	public function notice(): void {
-		$key     = 'axle_review_change_notice_' . get_current_user_id();
-		$message = get_transient( $key );
-		if ( ! is_string( $message ) || '' === $message ) {
-			return;
-		}
-
-		delete_transient( $key );
-		printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( $message ) );
+		Gate::held_notice( 'axle_review_change_notice_' . get_current_user_id() );
 	}
 
 	/**
@@ -1075,9 +1076,9 @@ final class Changes implements Service {
 		$states = (array) $states;
 
 		if ( self::is_copy( (int) $post->ID ) ) {
-			$states['axr_change'] = __( 'Change in review', 'axle-review' );
+			$states['axle_rv_change'] = __( 'Change in review', 'axle-review' );
 		} elseif ( self::copy_of( (int) $post->ID ) && current_user_can( 'edit_post', (int) $post->ID ) ) {
-			$states['axr_change'] = __( 'Has a change in review', 'axle-review' );
+			$states['axle_rv_change'] = __( 'Has a change in review', 'axle-review' );
 		}
 
 		return $states;

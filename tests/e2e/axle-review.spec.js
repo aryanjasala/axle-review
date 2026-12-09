@@ -66,9 +66,9 @@ test.describe( 'Axle Review', () => {
 
 		// The JS hooks: an extra expiry choice, and the created action.
 		await page.evaluate( () => {
-			window.wp.hooks.addFilter( 'axleReview.expiryChoices', 'axr-test', ( choices ) => choices.concat( [ { value: '7200', label: 'Two hours (test)' } ] ) );
-			window.wp.hooks.addAction( 'axleReview.linkCreated', 'axr-test', ( result ) => {
-				window.axrCreated = result.url;
+			window.wp.hooks.addFilter( 'axleReview.expiryChoices', 'axle-rv-test', ( choices ) => choices.concat( [ { value: '7200', label: 'Two hours (test)' } ] ) );
+			window.wp.hooks.addAction( 'axleReview.linkCreated', 'axle-rv-test', ( result ) => {
+				window.axleRvCreated = result.url;
 			} );
 		} );
 		// Closing and opening the panel mounts the form again, which reads the filter.
@@ -85,8 +85,8 @@ test.describe( 'Axle Review', () => {
 		const urlField = page.getByLabel( 'Review link', { exact: true } );
 		await expect( urlField ).toHaveValue( /axle_review=/ );
 		const url = await urlField.inputValue();
-		expect( await page.evaluate( () => window.axrCreated ) ).toBe( url );
-		await expect( page.locator( '.axr-link' ).first() ).toContainText( 'Founder' );
+		expect( await page.evaluate( () => window.axleRvCreated ) ).toBe( url );
+		await expect( page.locator( '.axle-rv-link' ).first() ).toContainText( 'Founder' );
 
 		const id = Number( one( 'SELECT MAX(id) FROM wp_axle_review_links' ) );
 		const row = link( id );
@@ -105,7 +105,7 @@ test.describe( 'Axle Review', () => {
 		expect( response.headers()[ 'x-robots-tag' ] ).toContain( 'noindex' );
 		expect( response.headers()[ 'cache-control' ] ).toContain( 'no-store' );
 		await expect( first.page.getByRole( 'heading', { name: 'Spring menu announcement' } ) ).toBeVisible();
-		await expect( first.page.locator( '#axr-toolbar' ) ).toBeVisible();
+		await expect( first.page.locator( '#axle-rv-toolbar' ) ).toBeVisible();
 		await expect( first.page.locator( 'meta[name="robots"]' ) ).toHaveAttribute( 'content', /noindex/ );
 
 		// The session keeps working on reload.
@@ -140,7 +140,7 @@ test.describe( 'Axle Review', () => {
 
 		await page.goto( url );
 		// Drop the WordPress nonce and keep the signed token: the gate refuses and no email goes out.
-		await page.locator( '#axr-send-form input[name="axr_nonce"]' ).evaluate( ( input ) => input.remove() );
+		await page.locator( '#axle-rv-send-form input[name="axle_rv_nonce"]' ).evaluate( ( input ) => input.remove() );
 		await page.getByRole( 'button', { name: /Email me a code/ } ).click();
 		await expect( page.locator( '#login_error' ) ).toContainText( 'The form expired' );
 		expect( mail().filter( ( item ) => item.to === 'nonce@example.com' ) ).toHaveLength( 0 );
@@ -239,30 +239,30 @@ test.describe( 'Axle Review', () => {
 
 		// The hooks: the popover gets an email field, and the action fires.
 		await reviewer.page.evaluate( () => {
-			window.wp.hooks.addFilter( 'axleReview.popoverFields', 'axr-test', ( fields ) => fields.concat( [ 'email' ] ) );
-			window.wp.hooks.addAction( 'axleReview.noteSubmitted', 'axr-test', ( data ) => {
-				window.axrSubmitted = data.id;
+			window.wp.hooks.addFilter( 'axleReview.popoverFields', 'axle-rv-test', ( fields ) => fields.concat( [ 'email' ] ) );
+			window.wp.hooks.addAction( 'axleReview.noteSubmitted', 'axle-rv-test', ( data ) => {
+				window.axleRvSubmitted = data.id;
 			} );
 		} );
 
 		await reviewer.page.getByRole( 'button', { name: 'Leave a note' } ).click();
 		await expect( reviewer.page.getByRole( 'button', { name: 'Stop leaving notes' } ) ).toHaveAttribute( 'aria-pressed', 'true' );
 		// The third paragraph: the heading is block 0.
-		await reviewer.page.locator( '[data-axr-block="3"]' ).click();
+		await reviewer.page.locator( '[data-axle-rv-block="3"]' ).click();
 		const dialog = reviewer.page.getByRole( 'dialog', { name: 'Leave a note' } );
 		await expect( dialog ).toBeVisible();
 		await dialog.getByLabel( 'Your name' ).fill( 'Priya Nair' );
 		await dialog.getByLabel( 'Your email (optional)' ).fill( 'priya@example.com' );
 		await dialog.getByLabel( 'Your note' ).fill( 'Should this say 1,500 rupees including tax?' );
 		await dialog.getByRole( 'button', { name: 'Send note' } ).click();
-		await expect( reviewer.page.locator( '.axr-toolbar__status' ) ).toHaveText( 'Note sent. Thank you.' );
+		await expect( reviewer.page.locator( '.axle-rv-toolbar__status' ) ).toHaveText( 'Note sent. Thank you.' );
 		await expect( dialog ).toHaveCount( 0 );
-		await expect( reviewer.page.locator( '.axr-toolbar__who' ) ).toHaveText( 'Reviewing as Priya Nair' );
+		await expect( reviewer.page.locator( '.axle-rv-toolbar__who' ) ).toHaveText( 'Reviewing as Priya Nair' );
 
 		const notes = notesOn( postId );
 		expect( notes ).toHaveLength( 1 );
 		const note = notes[ 0 ];
-		expect( Number( await reviewer.page.evaluate( () => window.axrSubmitted ) ) ).toBe( Number( note.comment_ID ) );
+		expect( Number( await reviewer.page.evaluate( () => window.axleRvSubmitted ) ) ).toBe( Number( note.comment_ID ) );
 		expect( note.user_id ).toBe( '0' );
 		expect( note.comment_approved ).toBe( '0' );
 		expect( note.comment_author ).toBe( 'Priya Nair' );
@@ -307,18 +307,18 @@ test.describe( 'Axle Review', () => {
 		const { url } = createLink( postId );
 		const { context, page } = await guest( browser );
 		await page.goto( url );
-		await page.evaluate( () => window.wp.hooks.addFilter( 'axleReview.blockSelector', 'axr-test', () => '[data-axr-name="core/heading"]' ) );
+		await page.evaluate( () => window.wp.hooks.addFilter( 'axleReview.blockSelector', 'axle-rv-test', () => '[data-axle-rv-name="core/heading"]' ) );
 		await page.getByRole( 'button', { name: 'Leave a note' } ).click();
-		await page.locator( '[data-axr-block="2"]' ).click();
+		await page.locator( '[data-axle-rv-block="2"]' ).click();
 		await expect( page.getByRole( 'dialog', { name: 'Leave a note' } ) ).toHaveCount( 0 );
 
 		// Keyboard: Tab to the heading, Enter opens the popover, Escape closes it.
-		await page.locator( '[data-axr-block="0"]' ).focus();
+		await page.locator( '[data-axle-rv-block="0"]' ).focus();
 		await page.keyboard.press( 'Enter' );
 		await expect( page.getByRole( 'dialog', { name: 'Leave a note' } ) ).toBeVisible();
 		await page.keyboard.press( 'Escape' );
 		await expect( page.getByRole( 'dialog', { name: 'Leave a note' } ) ).toHaveCount( 0 );
-		await expect( page.locator( '[data-axr-block="2"]' ) ).not.toHaveAttribute( 'tabindex', '0' );
+		await expect( page.locator( '[data-axle-rv-block="2"]' ) ).not.toHaveAttribute( 'tabindex', '0' );
 		await context.close();
 	} );
 
@@ -367,7 +367,7 @@ test.describe( 'Axle Review', () => {
 		const seeded = await seedReview();
 
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes' );
-		await expect( page.locator( '.axr-inbox .subsubsub .current' ) ).toContainText( 'Unresolved' );
+		await expect( page.locator( '.axle-rv-inbox .subsubsub .current' ) ).toContainText( 'Unresolved' );
 		const row = page.locator( 'tr', { hasText: 'Guest: Leela (Legal)' } );
 		await expect( row ).toContainText( 'Spring menu announcement' );
 		await expect( row ).toContainText( 'Paragraph' );
@@ -375,7 +375,7 @@ test.describe( 'Axle Review', () => {
 
 		// The column filter hides columns.
 		await page.evaluate( () => {
-			window.wp.hooks.addFilter( 'axleReview.inboxColumns', 'axr-test', ( columns ) => columns.filter( ( column ) => 'block' !== column ) );
+			window.wp.hooks.addFilter( 'axleReview.inboxColumns', 'axle-rv-test', ( columns ) => columns.filter( ( column ) => 'block' !== column ) );
 			window.axleReviewInbox.apply();
 		} );
 		await expect( page.locator( 'th.column-block' ).first() ).toBeHidden();
@@ -410,15 +410,15 @@ test.describe( 'Axle Review', () => {
 		await page.locator( '#doaction' ).click();
 		await expect( page.locator( '.notice-success' ) ).toContainText( 'notes resolved.' );
 		expect( one( "SELECT COUNT(*) FROM wp_comments WHERE comment_type = 'note' AND comment_parent = 0 AND comment_approved = '0'" ) ).toBe( '0' );
-		await expect( page.locator( '.axr-inbox' ) ).toContainText( 'No open notes' );
+		await expect( page.locator( '.axle-rv-inbox' ) ).toContainText( 'No open notes' );
 
 		// The Notes column on the posts list links to the inbox for that post.
 		wp( 'axle-review', 'notes', 'reopen', String( seeded.notes.tasting ), '--user=admin' );
 		await page.goto( '/wp-admin/edit.php?post_status=draft&post_type=post' );
-		const count = page.locator( `#post-${ seeded.menu } .column-axr_notes a` );
+		const count = page.locator( `#post-${ seeded.menu } .column-axle_rv_notes a` );
 		await expect( count ).toHaveText( '1 open' );
 		await count.click();
-		await expect( page.locator( '.axr-filter-post' ) ).toContainText( 'Spring menu announcement' );
+		await expect( page.locator( '.axle-rv-filter-post' ) ).toContainText( 'Spring menu announcement' );
 		await expect( page.locator( 'tbody tr' ) ).toHaveCount( 1 );
 	} );
 
@@ -427,22 +427,18 @@ test.describe( 'Axle Review', () => {
 		if ( ! hasMentions() ) {
 			const { context, page } = await logInAs( browser, 'maria', 'demo-password-123' );
 			await page.goto( '/wp-admin/index.php?page=axle-review-notes' );
-			await expect( page.locator( '.axr-inbox .subsubsub' ) ).not.toContainText( 'Mentions me' );
+			await expect( page.locator( '.axle-rv-inbox .subsubsub' ) ).not.toContainText( 'Mentions me' );
 			await context.close();
 			return;
 		}
 
-		const admin = await appPasswordClient( 'admin', 'axr-mentions' );
 		const maria = wp( 'user', 'get', 'maria', '--field=ID' );
-		const added = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/add-note/run', { input: { post: postId, text: 'Can you check the prices?', block: '2', mentions: [ Number( maria ) ] } } );
-		expect( added.status ).toBe( 200 );
-		expect( added.body.note.mentions ).toEqual( [ Number( maria ) ] );
-		expect( wp( 'comment', 'get', String( added.body.note.id ), '--field=comment_content' ) ).toContain( `wp-note-mention user-${ maria }` );
-		await admin.dispose();
+		const added = wp( 'axle-review', 'notes', 'add', String( postId ), '--block=2', '--text=Can you check the prices?', `--mentions=${ maria }`, '--user=admin', '--porcelain' );
+		expect( wp( 'comment', 'get', added, '--field=comment_content' ) ).toContain( `wp-note-mention user-${ maria }` );
 
 		const { context, page } = await logInAs( browser, 'maria', 'demo-password-123' );
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes' );
-		await page.locator( '.axr-inbox .subsubsub' ).getByRole( 'link', { name: 'Mentions me' } ).click();
+		await page.locator( '.axle-rv-inbox .subsubsub' ).getByRole( 'link', { name: 'Mentions me' } ).click();
 		await expect( page.locator( 'tbody' ) ).toContainText( 'Can you check the prices?' );
 		await context.close();
 	} );
@@ -457,7 +453,7 @@ test.describe( 'Axle Review', () => {
 		// The editor: the pre-publish panel lists the note, and publishing fails.
 		await openEditor( page, postId );
 		await page.getByRole( 'button', { name: 'Publish', exact: true } ).first().click();
-		const panel = page.locator( '.axr-gate-panel' );
+		const panel = page.locator( '.axle-rv-gate-panel' );
 		await expect( panel ).toContainText( 'This post has 1 open note' );
 		await expect( panel ).toContainText( 'Guest: Anil' );
 		await page.locator( '.editor-post-publish-panel' ).getByRole( 'button', { name: 'Publish', exact: true } ).click();
@@ -465,7 +461,7 @@ test.describe( 'Axle Review', () => {
 		expect( wp( 'post', 'get', String( postId ), '--field=post_status' ) ).toBe( 'draft' );
 
 		// REST with an application password gets the error code.
-		const client = await appPasswordClient( 'admin', 'axr-gate' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-gate' );
 		const refused = await client.call( 'POST', `/wp/v2/posts/${ postId }`, { status: 'publish' } );
 		expect( refused.status ).toBe( 409 );
 		expect( refused.body.code ).toBe( 'axle_review_unresolved_notes' );
@@ -488,9 +484,9 @@ test.describe( 'Axle Review', () => {
 		const open = ( await guestNote( browser, secondLink.url, { text: 'Typo in the last line.', path: '1' } ) ).body.id;
 		await openEditor( page, second );
 		await page.getByRole( 'button', { name: 'Publish', exact: true } ).first().click();
-		await page.locator( '.axr-gate-panel' ).getByLabel( 'Reason to publish with open notes' ).fill( 'The typo is fixed in the copy, the note is stale.' );
-		await page.locator( '.axr-gate-panel' ).getByRole( 'button', { name: 'Publish with open notes' } ).click();
-		await expect( page.locator( '.axr-gate-panel' ) ).toContainText( 'You can publish now' );
+		await page.locator( '.axle-rv-gate-panel' ).getByLabel( 'Reason to publish with open notes' ).fill( 'The typo is fixed in the copy, the note is stale.' );
+		await page.locator( '.axle-rv-gate-panel' ).getByRole( 'button', { name: 'Publish with open notes' } ).click();
+		await expect( page.locator( '.axle-rv-gate-panel' ) ).toContainText( 'You can publish now' );
 		await page.locator( '.editor-post-publish-panel' ).getByRole( 'button', { name: 'Publish', exact: true } ).click();
 		await expect.poll( () => wp( 'post', 'get', String( second ), '--field=post_status' ) ).toBe( 'publish' );
 		expect( notesOn( second ).some( ( item ) => item.comment_parent === String( open ) && item.comment_content.includes( 'The typo is fixed' ) ) ).toBe( true );
@@ -503,7 +499,7 @@ test.describe( 'Axle Review', () => {
 
 		await openEditor( page, postId );
 		await openSharePanel( page );
-		const item = page.locator( '.axr-link', { hasText: 'Agency' } );
+		const item = page.locator( '.axle-rv-link', { hasText: 'Agency' } );
 
 		// Revoking asks first, in a core modal; cancelling keeps the link.
 		await item.getByRole( 'button', { name: 'Revoke' } ).click();
@@ -586,7 +582,7 @@ test.describe( 'Axle Review', () => {
 		await page.getByRole( 'button', { name: 'Create link' } ).click();
 		const field = page.getByLabel( 'Review link' );
 		await expect( field ).toHaveValue( /axle_review=/ );
-		await expect( page.locator( '.axr-new-link' ) ).toContainText( 'Emailed to studio@example.com.' );
+		await expect( page.locator( '.axle-rv-new-link' ) ).toContainText( 'Emailed to studio@example.com.' );
 		const url = await field.inputValue();
 		expect( mail().some( ( item ) => item.to === 'studio@example.com' && item.message.includes( url ) ) ).toBe( true );
 		expect( one( `SELECT label FROM wp_axle_review_links WHERE post_id = ${ postId }` ) ).toBe( 'Agency' );
@@ -595,42 +591,40 @@ test.describe( 'Axle Review', () => {
 		await expect( page.getByLabel( 'Review link' ) ).toHaveCount( 0 );
 	} );
 
-	test( 'abilities add notes on blocks, list them, and follow edit permissions', async () => {
+	test( 'WP-CLI adds notes on blocks, and the abilities only read, behind edit permissions', async () => {
 		const postId = createDraft( 'Spring menu announcement' );
-		const admin = await appPasswordClient( 'admin', 'axr-abilities' );
+		const noteId = Number( wp( 'axle-review', 'notes', 'add', String( postId ), '--match=roasted in Pune', '--text=Tighten this sentence.', '--user=admin', '--porcelain' ) );
+		expect( blockOf( postId, noteId ) ).toBe( '2' );
+		expect( wp( 'comment', 'get', String( noteId ), '--field=user_id' ) ).toBe( '1' );
 
-		const added = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/add-note/run', { input: { post: postId, text: 'Tighten this sentence.', match: 'roasted in Pune' } } );
-		expect( added.status ).toBe( 200 );
-		expect( added.body.block ).toBe( '2' );
-		expect( blockOf( postId, added.body.note.id ) ).toBe( '2' );
-		expect( wp( 'comment', 'get', String( added.body.note.id ), '--field=user_id' ) ).toBe( '1' );
+		const admin = await appPasswordClient( 'admin', 'axle-rv-abilities' );
+		const listing = await admin.call( 'GET', '/wp-abilities/v1/abilities?per_page=100' );
+		const ours = listing.body.filter( ( item ) => item.name.startsWith( 'axle-review/' ) );
+		expect( ours.map( ( item ) => item.name ).sort() ).toEqual( [ 'axle-review/get-note-thread', 'axle-review/get-publish-readiness', 'axle-review/list-notes' ] );
+		for ( const item of ours ) {
+			expect( item.meta.annotations ).toMatchObject( { readonly: true } );
+		}
 
 		const listed = await admin.call( 'GET', `/wp-abilities/v1/abilities/axle-review/list-notes/run?input[post]=${ postId }` );
 		expect( listed.status ).toBe( 200 );
-		expect( listed.body.notes.map( ( note ) => note.id ) ).toContain( added.body.note.id );
+		expect( listed.body.notes.map( ( note ) => note.id ) ).toContain( noteId );
 
-		const thread = await admin.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-note-thread/run?input[id]=${ added.body.note.id }` );
+		const thread = await admin.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-note-thread/run?input[id]=${ noteId }` );
 		expect( thread.body.block.name ).toBe( 'core/paragraph' );
 
-		const resolved = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/resolve-note/run', { input: { id: added.body.note.id } } );
-		expect( resolved.body.status ).toBe( 'resolved' );
-		expect( wp( 'comment', 'get', String( added.body.note.id ), '--field=comment_approved' ) ).toBe( '1' );
-
-		const made = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/create-review-link/run', { input: { post: postId, label: 'Agent', max_views: 1 } } );
-		expect( made.status ).toBe( 200 );
-		expect( made.body.url ).toContain( 'axle_review=' );
-		const revoked = await admin.call( 'DELETE', `/wp-abilities/v1/abilities/axle-review/revoke-review-link/run?input[id]=${ made.body.link.id }` );
-		expect( revoked.body.status ).toBe( 'revoked' );
+		// A read-only ability refuses POST.
+		const posted = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/list-notes/run', { input: { post: postId } } );
+		expect( posted.status ).toBeGreaterThanOrEqual( 400 );
 		await admin.dispose();
 
-		// An author cannot touch the admin's draft.
-		const author = await appPasswordClient( 'arjun', 'axr-abilities' );
+		// An author cannot read the admin's draft.
+		const author = await appPasswordClient( 'arjun', 'axle-rv-abilities' );
 		const denied = await author.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-publish-readiness/run?input[post]=${ postId }` );
 		expect( denied.status ).toBe( 403 );
-		const noAdd = await author.call( 'POST', '/wp-abilities/v1/abilities/axle-review/add-note/run', { input: { post: postId, text: 'Hi', block: '1' } } );
-		expect( noAdd.status ).toBe( 403 );
+		const noThread = await author.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-note-thread/run?input[id]=${ noteId }` );
+		expect( noThread.status ).toBe( 403 );
 		await author.dispose();
-		expect( notesOn( postId ) ).toHaveLength( 2 );
+		expect( notesOn( postId ) ).toHaveLength( 1 );
 	} );
 
 	test( 'notes on posts a user cannot edit are not listed, not counted and not named', async ( { browser } ) => {
@@ -638,7 +632,7 @@ test.describe( 'Axle Review', () => {
 		wp( 'axle-review', 'notes', 'add', String( postId ), '--block=1', '--text=Keep this quiet.', '--user=admin' );
 
 		// An author asks about the admin's draft: no notes, and no number of them.
-		const author = await appPasswordClient( 'arjun', 'axr-scope' );
+		const author = await appPasswordClient( 'arjun', 'axle-rv-scope' );
 		const listed = await author.call( 'GET', `/wp-abilities/v1/abilities/axle-review/list-notes/run?input[post]=${ postId }&input[status]=all` );
 		expect( listed.status ).toBe( 200 );
 		expect( listed.body ).toEqual( { total: 0, notes: [] } );
@@ -649,12 +643,12 @@ test.describe( 'Axle Review', () => {
 		// A post type with its own capabilities, which an editor does not have:
 		// its notes are not in the editor's list or in the total.
 		const counted = wpEval( `
-			register_post_type( 'axr_secret', array( 'public' => true, 'show_ui' => true, 'supports' => array( 'title', 'editor' => array( 'notes' => true ) ), 'capability_type' => 'axr_secret', 'map_meta_cap' => true ) );
-			$post = wp_insert_post( array( 'post_type' => 'axr_secret', 'post_title' => 'Secret plan', 'post_status' => 'draft', 'post_author' => 1 ) );
+			register_post_type( 'axle_rv_secret', array( 'public' => true, 'show_ui' => true, 'supports' => array( 'title', 'editor' => array( 'notes' => true ) ), 'capability_type' => 'axle_rv_secret', 'map_meta_cap' => true ) );
+			$post = wp_insert_post( array( 'post_type' => 'axle_rv_secret', 'post_title' => 'Secret plan', 'post_status' => 'draft', 'post_author' => 1 ) );
 			$note = wp_insert_comment( array( 'comment_post_ID' => $post, 'comment_type' => 'note', 'comment_content' => 'Secret note', 'comment_approved' => 0, 'user_id' => 1 ) );
 			AryanX\\Axle\\Review\\Notes::flush();
 			wp_set_current_user( get_user_by( 'login', 'maria' )->ID );
-			$found = wp_get_ability( 'axle-review/list-notes' )->execute( array( 'post_type' => 'axr_secret', 'status' => 'all' ) );
+			$found = wp_get_ability( 'axle-review/list-notes' )->execute( array( 'post_type' => 'axle_rv_secret', 'status' => 'all' ) );
 			$all   = wp_get_ability( 'axle-review/list-notes' )->execute( array( 'status' => 'all' ) );
 			echo $found['total'] . '/' . count( $found['notes'] ) . ' ' . count( array_filter( $all['notes'], static fn( $item ) => (int) $item['post'] === (int) $post ) );
 			wp_delete_comment( $note, true );
@@ -702,7 +696,7 @@ test.describe( 'Axle Review', () => {
 
 	/** Approves from a review page, as a reviewer would. */
 	async function approve( page, name = 'Leela Rao', comment = 'Terms are fine.' ) {
-		await page.locator( '#axr-approve' ).click();
+		await page.locator( '#axle-rv-approve' ).click();
 		const dialog = page.getByRole( 'dialog', { name: 'Approve this draft' } );
 		if ( await dialog.getByLabel( 'Your name' ).isVisible().catch( () => false ) ) {
 			await dialog.getByLabel( 'Your name' ).fill( name );
@@ -718,7 +712,7 @@ test.describe( 'Axle Review', () => {
 		const reviewer = await guest( browser );
 		await reviewer.page.goto( url );
 		await approve( reviewer.page );
-		await expect( reviewer.page.locator( '.axr-toolbar__decision' ) ).toContainText( 'you approved this draft' );
+		await expect( reviewer.page.locator( '.axle-rv-toolbar__decision' ) ).toContainText( 'you approved this draft' );
 
 		let row = link( id );
 		expect( row.decision ).toBe( 'approved' );
@@ -739,18 +733,18 @@ test.describe( 'Axle Review', () => {
 
 		await openEditor( page, postId );
 		await openSharePanel( page );
-		const panel = page.locator( '.axr-share' );
+		const panel = page.locator( '.axle-rv-share' );
 		await expect( panel ).toContainText( 'Edited since approval' );
 		await expect( panel ).toContainText( 'Paragraph changed' );
 		await expect( panel ).toContainText( 'Leela Rao' );
-		await expect( panel.locator( '.axr-state__text' ) ).toContainText( '0 of 1 approved, 1 edited since approval' );
+		await expect( panel.locator( '.axle-rv-state__text' ) ).toContainText( '0 of 1 approved, 1 edited since approval' );
 
 		// Ask again: a core modal first, then a new link shown once.
 		await panel.getByRole( 'button', { name: 'Ask again' } ).click();
 		const modal = page.getByRole( 'dialog', { name: 'Ask this reviewer again' } );
 		await expect( modal ).toContainText( 'The old link stops working' );
 		await modal.getByRole( 'button', { name: 'Ask again' } ).click();
-		await expect( panel.locator( '.axr-new-url' ) ).toContainText( 'The reviewer has a new link' );
+		await expect( panel.locator( '.axle-rv-new-url' ) ).toContainText( 'The reviewer has a new link' );
 		const fresh = await panel.getByLabel( 'Review link' ).inputValue();
 		expect( fresh ).toContain( 'axle_review=' );
 		expect( fresh ).not.toBe( url );
@@ -764,13 +758,13 @@ test.describe( 'Axle Review', () => {
 		await stranger.context.close();
 
 		await reviewer.page.goto( fresh );
-		const bar = reviewer.page.locator( '#axr-changes' );
+		const bar = reviewer.page.locator( '#axle-rv-changes' );
 		await expect( bar ).toContainText( '1 change since your visit' );
-		await expect( reviewer.page.locator( '.axr-changed' ) ).toHaveCount( 1 );
-		await expect( reviewer.page.locator( '[data-axr-block="4"]' ) ).toHaveClass( /axr-changed/ );
+		await expect( reviewer.page.locator( '.axle-rv-changed' ) ).toHaveCount( 1 );
+		await expect( reviewer.page.locator( '[data-axle-rv-block="4"]' ) ).toHaveClass( /axle-rv-changed/ );
 		await reviewer.page.getByRole( 'button', { name: 'Show previous text' } ).click();
-		await expect( reviewer.page.locator( '.axr-before__text' ) ).toContainText( 'Visit the shop on Saturday mornings for a free tasting of the new range.' );
-		await expect( reviewer.page.locator( '.axr-toolbar__decision' ) ).toContainText( 'The draft was edited after you answered' );
+		await expect( reviewer.page.locator( '.axle-rv-before__text' ) ).toContainText( 'Visit the shop on Saturday mornings for a free tasting of the new range.' );
+		await expect( reviewer.page.locator( '.axle-rv-toolbar__decision' ) ).toContainText( 'The draft was edited after you answered' );
 
 		// Answering again makes the approval fresh.
 		await approve( reviewer.page, 'Leela Rao', 'Fine with the new time.' );
@@ -788,15 +782,15 @@ test.describe( 'Axle Review', () => {
 		const reviewer = await guest( browser );
 		await reviewer.page.goto( url );
 
-		await reviewer.page.locator( '#axr-request-changes' ).click();
+		await reviewer.page.locator( '#axle-rv-request-changes' ).click();
 		const dialog = reviewer.page.getByRole( 'dialog', { name: 'Request changes' } );
 		await dialog.getByLabel( 'Your name' ).fill( 'Sam Wu' );
 		await dialog.getByRole( 'button', { name: 'Send request' } ).click();
-		await expect( dialog.locator( '.axr-popover__error' ) ).toContainText( 'What should change?' );
+		await expect( dialog.locator( '.axle-rv-popover__error' ) ).toContainText( 'What should change?' );
 		expect( link( id ).decision ).toBe( '' );
 		await dialog.getByLabel( 'What should change?' ).fill( 'The tasting time is missing.' );
 		await dialog.getByRole( 'button', { name: 'Send request' } ).click();
-		await expect( reviewer.page.locator( '.axr-toolbar__decision' ) ).toContainText( 'you asked for changes' );
+		await expect( reviewer.page.locator( '.axle-rv-toolbar__decision' ) ).toContainText( 'you asked for changes' );
 
 		expect( link( id ).decision ).toBe( 'changes_requested' );
 		// An open note, so it counts for the publish gate and shows in the inbox.
@@ -806,15 +800,15 @@ test.describe( 'Axle Review', () => {
 		expect( mail().some( ( item ) => item.message.includes( 'Sam Wu' ) ) ).toBe( true );
 
 		await page.goto( '/wp-admin/edit.php?post_status=draft&post_type=post' );
-		await expect( page.locator( `#post-${ postId } .column-axr_review` ) ).toContainText( 'Changes requested by Sam Wu' );
+		await expect( page.locator( `#post-${ postId } .column-axle_rv_review` ) ).toContainText( 'Changes requested by Sam Wu' );
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=guests' );
 		await expect( page.locator( '#the-list' ) ).toContainText( 'Changes requested' );
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
 		await expect( page.locator( '#the-list tr', { hasText: 'Marketing' } ) ).toContainText( 'Changes requested' );
 
 		// The reviewer's own list of notes never shows the mirrored decision.
-		await reviewer.page.locator( '#axr-my-notes' ).click();
-		await expect( reviewer.page.locator( '.axr-panel' ) ).toContainText( 'You have not left any notes yet.' );
+		await reviewer.page.locator( '#axle-rv-my-notes' ).click();
+		await expect( reviewer.page.locator( '.axle-rv-panel' ) ).toContainText( 'You have not left any notes yet.' );
 		await reviewer.context.close();
 	} );
 
@@ -823,34 +817,34 @@ test.describe( 'Axle Review', () => {
 		const reviewer = await guest( browser );
 		await reviewer.page.goto( seeded.url );
 
-		const bar = reviewer.page.locator( '#axr-changes' );
+		const bar = reviewer.page.locator( '#axle-rv-changes' );
 		await expect( bar ).toContainText( '2 changes since your visit' );
-		await expect( reviewer.page.locator( '.axr-changed' ) ).toHaveCount( 2 );
-		await expect( reviewer.page.locator( '[data-axr-block="1"]' ) ).toHaveAttribute( 'data-axr-mark', 'Changed' );
+		await expect( reviewer.page.locator( '.axle-rv-changed' ) ).toHaveCount( 2 );
+		await expect( reviewer.page.locator( '[data-axle-rv-block="1"]' ) ).toHaveAttribute( 'data-axle-rv-mark', 'Changed' );
 
 		await bar.getByRole( 'button', { name: 'Next change' } ).click();
-		await expect( reviewer.page.locator( '[data-axr-block="1"]' ) ).toBeFocused();
+		await expect( reviewer.page.locator( '[data-axle-rv-block="1"]' ) ).toBeFocused();
 		await bar.getByRole( 'button', { name: 'Next change' } ).click();
-		await expect( reviewer.page.locator( '[data-axr-block="4"]' ) ).toBeFocused();
+		await expect( reviewer.page.locator( '[data-axle-rv-block="4"]' ) ).toBeFocused();
 		await bar.getByRole( 'button', { name: 'Previous change' } ).click();
-		await expect( reviewer.page.locator( '[data-axr-block="1"]' ) ).toBeFocused();
+		await expect( reviewer.page.locator( '[data-axle-rv-block="1"]' ) ).toBeFocused();
 
-		const toggle = reviewer.page.locator( '.axr-before__toggle' ).first();
+		const toggle = reviewer.page.locator( '.axle-rv-before__toggle' ).first();
 		await toggle.click();
 		await expect( toggle ).toHaveAttribute( 'aria-expanded', 'true' );
-		await expect( reviewer.page.locator( '.axr-before__text:visible' ) ).toContainText( 'three new single origin coffees' );
+		await expect( reviewer.page.locator( '.axle-rv-before__text:visible' ) ).toContainText( 'three new single origin coffees' );
 
 		// Reloading in the same session keeps the highlights; closing the bar clears them.
 		await reviewer.page.reload();
-		await expect( reviewer.page.locator( '.axr-changed' ) ).toHaveCount( 2 );
-		await reviewer.page.locator( '#axr-changes' ).getByRole( 'button', { name: 'Close' } ).click();
-		await expect( reviewer.page.locator( '.axr-changed' ) ).toHaveCount( 0 );
+		await expect( reviewer.page.locator( '.axle-rv-changed' ) ).toHaveCount( 2 );
+		await reviewer.page.locator( '#axle-rv-changes' ).getByRole( 'button', { name: 'Close' } ).click();
+		await expect( reviewer.page.locator( '.axle-rv-changed' ) ).toHaveCount( 0 );
 
 		// The next visit starts fresh: nothing changed since the last page load.
 		const next = await guest( browser );
 		await next.page.goto( seeded.url );
-		await expect( next.page.locator( '#axr-toolbar' ) ).toBeVisible();
-		await expect( next.page.locator( '#axr-changes' ) ).toHaveCount( 0 );
+		await expect( next.page.locator( '#axle-rv-toolbar' ) ).toBeVisible();
+		await expect( next.page.locator( '#axle-rv-changes' ) ).toHaveCount( 0 );
 		await next.context.close();
 		await reviewer.context.close();
 	} );
@@ -860,14 +854,14 @@ test.describe( 'Axle Review', () => {
 		const reviewer = await guest( browser );
 		await reviewer.page.goto( seeded.url );
 
-		await expect( reviewer.page.locator( '#axr-changes' ) ).toContainText( '2 changes since your visit' );
-		await expect( reviewer.page.locator( '#axr-changes' ) ).toContainText( 'The earlier text is not available.' );
+		await expect( reviewer.page.locator( '#axle-rv-changes' ) ).toContainText( '2 changes since your visit' );
+		await expect( reviewer.page.locator( '#axle-rv-changes' ) ).toContainText( 'The earlier text is not available.' );
 		await expect( reviewer.page.getByRole( 'button', { name: 'Show previous text' } ) ).toHaveCount( 0 );
 		await reviewer.context.close();
 
 		await openEditor( page, post );
 		await openSharePanel( page );
-		await expect( page.locator( '.axr-share' ) ).toContainText( 'Revisions are off for this post' );
+		await expect( page.locator( '.axle-rv-share' ) ).toContainText( 'Revisions are off for this post' );
 	} );
 
 	test( 'an answer to a draft that changed while the reviewer read it is refused', async ( { browser } ) => {
@@ -877,11 +871,11 @@ test.describe( 'Axle Review', () => {
 		await reviewer.page.goto( url );
 		editPost( postId, 'Pune', 'Mumbai' );
 
-		await reviewer.page.locator( '#axr-approve' ).click();
+		await reviewer.page.locator( '#axle-rv-approve' ).click();
 		const dialog = reviewer.page.getByRole( 'dialog', { name: 'Approve this draft' } );
 		await dialog.getByLabel( 'Your name' ).fill( 'Leela Rao' );
 		await dialog.getByRole( 'button', { name: 'Send approval' } ).click();
-		await expect( dialog.locator( '.axr-popover__error' ) ).toContainText( 'The draft changed while you were reading it' );
+		await expect( dialog.locator( '.axle-rv-popover__error' ) ).toContainText( 'The draft changed while you were reading it' );
 		expect( link( id ).decision ).toBe( '' );
 		await reviewer.context.close();
 	} );
@@ -890,7 +884,7 @@ test.describe( 'Axle Review', () => {
 		wp( 'option', 'update', 'axle_review_settings', '{"gate_enabled":true,"gate_min_approvals":1}', '--format=json' );
 		const postId = createDraft( 'Spring menu announcement' );
 		const { id } = createLink( postId, [ '--label=Legal' ] );
-		const client = await appPasswordClient( 'admin', 'axr-approvals' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-approvals' );
 
 		const refused = await client.call( 'POST', `/wp/v2/posts/${ postId }`, { status: 'publish' } );
 		expect( refused.status ).toBe( 409 );
@@ -905,8 +899,8 @@ test.describe( 'Axle Review', () => {
 		// The pre-publish panel says so, and offers the override.
 		await openEditor( page, postId );
 		await page.getByRole( 'button', { name: 'Publish', exact: true } ).first().click();
-		await expect( page.locator( '.axr-gate-panel' ) ).toContainText( '0 of 1 approvals' );
-		await expect( page.locator( '.axr-gate-panel' ).getByLabel( 'Reason to publish without enough approvals' ) ).toBeVisible();
+		await expect( page.locator( '.axle-rv-gate-panel' ) ).toContainText( '0 of 1 approvals' );
+		await expect( page.locator( '.axle-rv-gate-panel' ).getByLabel( 'Reason to publish without enough approvals' ) ).toBeVisible();
 
 		expect( decide( id, 'approved', 'Leela Rao' ) ).toBe( 'ok' );
 
@@ -935,38 +929,29 @@ test.describe( 'Axle Review', () => {
 		await client.dispose();
 	} );
 
-	test( 'the review state is read-only for agents, and there is no way to approve for a reviewer', async () => {
+	test( 'there is no way to approve for a reviewer, and no ability returns reviewers', async () => {
 		const postId = createDraft( 'Spring menu announcement' );
 		const { id } = createLink( postId, [ '--label=Legal' ] );
 		decide( id, 'changes_requested', 'Sam Wu', 'The price is wrong.' );
-		const admin = await appPasswordClient( 'admin', 'axr-state' );
-
-		const state = await admin.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-review-state/run?input[post]=${ postId }` );
-		expect( state.status ).toBe( 200 );
-		expect( state.body.text ).toBe( 'Changes requested by Sam Wu' );
-		expect( state.body.decisions[ 0 ] ).toMatchObject( { reviewer: 'Sam Wu', decision: 'changes_requested', comment: 'The price is wrong.', edited: false } );
+		const admin = await appPasswordClient( 'admin', 'axle-rv-state' );
 
 		const listing = await admin.call( 'GET', '/wp-abilities/v1/abilities?per_page=100' );
 		const names = listing.body.filter( ( item ) => item.name.startsWith( 'axle-review/' ) ).map( ( item ) => item.name );
-		expect( names ).toContain( 'axle-review/get-review-state' );
-		expect( names.filter( ( name ) => /approve|decide|sign/.test( name ) ) ).toEqual( [] );
-		const info = listing.body.find( ( item ) => 'axle-review/get-review-state' === item.name );
-		expect( info.meta.annotations ).toMatchObject( { readonly: true } );
+		expect( names.filter( ( name ) => /approve|decide|sign|review-state|link/.test( name ) ) ).toEqual( [] );
 
-		// POST is refused for a read-only ability, and the editor routes have no way to decide.
-		const posted = await admin.call( 'POST', '/wp-abilities/v1/abilities/axle-review/get-review-state/run', { input: { post: postId } } );
-		expect( posted.status ).toBeGreaterThanOrEqual( 400 );
+		// The editor routes have no way to decide.
 		const route = await admin.call( 'POST', '/axle-review/v1/guest/decision', { link: id, decision: 'approved', name: 'Admin' } );
 		expect( route.status ).toBe( 403 );
 		expect( link( id ).decision ).toBe( 'changes_requested' );
+		const state = await admin.call( 'GET', `/axle-review/v1/review?post=${ postId }` );
+		expect( state.status ).toBe( 200 );
+		expect( state.body.text ).toBe( 'Changes requested by Sam Wu' );
+		await admin.dispose();
 
-		const author = await appPasswordClient( 'arjun', 'axr-state' );
-		const denied = await author.call( 'GET', `/wp-abilities/v1/abilities/axle-review/get-review-state/run?input[post]=${ postId }` );
-		expect( denied.status ).toBe( 403 );
+		const author = await appPasswordClient( 'arjun', 'axle-rv-state' );
 		const noRoute = await author.call( 'GET', `/axle-review/v1/review?post=${ postId }` );
 		expect( noRoute.status ).toBe( 403 );
 		await author.dispose();
-		await admin.dispose();
 	} );
 
 	test( 'WP-CLI shows the review state and asks a reviewer again', async () => {
@@ -993,13 +978,13 @@ test.describe( 'Axle Review', () => {
 
 	test( 'a review page shows the draft and nothing else: no admin bar, no other drafts, no draft address in the head', async ( { page, browser } ) => {
 		createDraft( 'Secret draft two' );
-		const postId = createDraft( 'Spring menu announcement', blocks() + '\n\n<!-- wp:shortcode -->\n[axr_drafts]\n<!-- /wp:shortcode -->' );
+		const postId = createDraft( 'Spring menu announcement', blocks() + '\n\n<!-- wp:shortcode -->\n[axle_rv_drafts]\n<!-- /wp:shortcode -->' );
 		const { url } = createLink( postId );
 
 		const reviewer = await guest( browser );
 		const response = await reviewer.page.goto( url );
 		const html = await reviewer.page.content();
-		await expect( reviewer.page.locator( '.axr-leak-test' ) ).toBeAttached();
+		await expect( reviewer.page.locator( '.axle-rv-leak-test' ) ).toBeAttached();
 		expect( html ).not.toContain( 'Secret draft two' );
 		expect( html ).not.toContain( 'wpadminbar' );
 		expect( html ).not.toMatch( /rel=["']shortlink/ );
@@ -1011,7 +996,7 @@ test.describe( 'Axle Review', () => {
 		// A signed-in editor who opens the link gets the same page, without the admin bar.
 		await page.goto( url );
 		await expect( page.locator( '#wpadminbar' ) ).toHaveCount( 0 );
-		await expect( page.locator( '.axr-leak-test' ) ).not.toContainText( 'Secret draft two' );
+		await expect( page.locator( '.axle-rv-leak-test' ) ).not.toContainText( 'Secret draft two' );
 
 		// The editor routes are closed to a reviewer.
 		for ( const route of [ `/wp-json/axle-review/v1/review?post=${ postId }`, `/wp-json/axle-review/v1/links?post=${ postId }`, `/wp-json/axle-review/v1/gate?post=${ postId }` ] ) {
@@ -1026,8 +1011,8 @@ test.describe( 'Axle Review', () => {
 		const { url, id } = createLink( postId, [ '--no-notes' ] );
 		const reviewer = await guest( browser );
 		await reviewer.page.goto( url );
-		await expect( reviewer.page.locator( '#axr-toolbar' ) ).toBeVisible();
-		await expect( reviewer.page.locator( '#axr-approve' ) ).toHaveCount( 0 );
+		await expect( reviewer.page.locator( '#axle-rv-toolbar' ) ).toBeVisible();
+		await expect( reviewer.page.locator( '#axle-rv-approve' ) ).toHaveCount( 0 );
 
 		const refused = await reviewer.page.evaluate( async () => {
 			const config = window.axleReviewGuest;
@@ -1046,7 +1031,7 @@ test.describe( 'Axle Review', () => {
 
 		// Tools > Review Links: Get started with the first step open, then hidden for this user.
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
-		const steps = page.locator( '.axr-steps' );
+		const steps = page.locator( '.axle-rv-steps' );
 		await expect( steps ).toContainText( 'Get started' );
 		await expect( steps.locator( '.axle-step' ) ).toHaveCount( 3 );
 		await page.getByRole( 'button', { name: 'Help' } ).click();
@@ -1058,7 +1043,7 @@ test.describe( 'Axle Review', () => {
 		await page.reload();
 		await expect( steps.locator( '.axle-step' ).first() ).toContainText( 'Done' );
 		await steps.getByRole( 'link', { name: 'Dismiss this card' } ).click();
-		await expect( page.locator( '.axr-steps' ) ).toHaveCount( 0 );
+		await expect( page.locator( '.axle-rv-steps' ) ).toHaveCount( 0 );
 		expect( wp( 'user', 'meta', 'get', '1', 'axle_review_steps_dismissed' ) ).toBe( '1' );
 		wp( 'user', 'meta', 'delete', '1', 'axle_review_steps_dismissed' );
 
@@ -1094,12 +1079,12 @@ test.describe( 'Axle Review', () => {
 		await expect( row.locator( 'time.axle-time' ).first() ).toHaveAttribute( 'title', /\d/ );
 
 		await page.goto( '/wp-admin/edit.php?post_status=draft&post_type=post' );
-		await expect( page.locator( `#post-${ post } .column-axr_review` ) ).toContainText( 'Changes requested by Sam Wu' );
+		await expect( page.locator( `#post-${ post } .column-axle_rv_review` ) ).toContainText( 'Changes requested by Sam Wu' );
 
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
 		await row.hover();
 		await row.getByRole( 'link', { name: 'Ask again' } ).click();
-		await expect( page.locator( '.axr-new-link' ) ).toContainText( 'The reviewer has a new link' );
+		await expect( page.locator( '.axle-rv-new-link' ) ).toContainText( 'The reviewer has a new link' );
 		await expect( page.getByLabel( 'Review link' ) ).toHaveValue( /axle_review=/ );
 		expect( link( legal.id ).reask_at ).not.toBe( '' );
 	} );

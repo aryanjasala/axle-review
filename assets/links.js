@@ -3,9 +3,9 @@
  *
  *  - The copy button for a new link.
  *  - The in-place confirm step before anything that cannot be undone, in place of a browser dialog.
- *    A trigger carries data-axr-confirm (what will change, and whether it can be undone) and
- *    data-axr-confirm-label (the button that goes ahead). A bulk form carries
- *    data-axr-bulk-action (the action that needs a confirm) and data-axr-bulk-confirm
+ *    A trigger carries data-axle-rv-confirm (what will change, and whether it can be undone) and
+ *    data-axle-rv-confirm-label (the button that goes ahead). A bulk form carries
+ *    data-axle-rv-bulk-action (the action that needs a confirm) and data-axle-rv-bulk-confirm
  *    with %d for the number of rows.
  *  - Results are announced to screen readers.
  */
@@ -19,13 +19,13 @@
 		}
 	};
 
-	const live = document.querySelector( '.axr-live' );
+	const live = document.querySelector( '.axle-rv-live' );
 	if ( live ) {
 		speak( live.textContent.replace( /\s+/g, ' ' ).trim() );
 	}
 
 	document.addEventListener( 'click', ( event ) => {
-		const button = event.target.closest( '.axr-copy' );
+		const button = event.target.closest( '.axle-rv-copy' );
 		if ( ! button ) {
 			return;
 		}
@@ -73,7 +73,7 @@
 
 	function ask( trigger, message, label, proceed ) {
 		close( false );
-		const id = 'axr-confirm-' + Date.now();
+		const id = 'axle-rv-confirm-' + Date.now();
 		const text = make( 'p', { id, tabindex: '-1' }, message );
 		const yes = make( 'button', { type: 'button', class: 'button axle-button--danger' }, label );
 		const no = make( 'button', { type: 'button', class: 'button' }, ( window.axleReviewAdmin && window.axleReviewAdmin.cancel ) || 'Cancel' );
@@ -86,7 +86,7 @@
 		box.appendChild( actions );
 
 		const rowActions = trigger.closest( '.row-actions' );
-		const after = rowActions || trigger.closest( '.axr-confirm-after' ) || trigger;
+		const after = rowActions || trigger.closest( '.axle-rv-confirm-after' ) || trigger;
 		after.insertAdjacentElement( 'afterend', box );
 
 		current = { box, trigger };
@@ -107,18 +107,18 @@
 	document.addEventListener(
 		'click',
 		( event ) => {
-			const trigger = event.target.closest( '[data-axr-confirm]' );
-			if ( ! trigger || trigger.hasAttribute( 'data-axr-confirmed' ) ) {
+			const trigger = event.target.closest( '[data-axle-rv-confirm]' );
+			if ( ! trigger || trigger.hasAttribute( 'data-axle-rv-confirmed' ) ) {
 				return;
 			}
 			event.preventDefault();
-			const label = trigger.getAttribute( 'data-axr-confirm-label' ) || trigger.textContent.trim();
-			ask( trigger, trigger.getAttribute( 'data-axr-confirm' ), label, () => {
+			const label = trigger.getAttribute( 'data-axle-rv-confirm-label' ) || trigger.textContent.trim();
+			ask( trigger, trigger.getAttribute( 'data-axle-rv-confirm' ), label, () => {
 				if ( 'A' === trigger.tagName ) {
 					window.location.href = trigger.href;
 					return;
 				}
-				trigger.setAttribute( 'data-axr-confirmed', '1' );
+				trigger.setAttribute( 'data-axle-rv-confirmed', '1' );
 				if ( trigger.form && trigger.form.requestSubmit ) {
 					trigger.form.requestSubmit( trigger );
 				} else {
@@ -131,8 +131,8 @@
 
 	document.addEventListener( 'submit', ( event ) => {
 		const form = event.target;
-		const action = form.getAttribute && form.getAttribute( 'data-axr-bulk-action' );
-		if ( ! action || form.hasAttribute( 'data-axr-confirmed' ) ) {
+		const action = form.getAttribute && form.getAttribute( 'data-axle-rv-bulk-action' );
+		if ( ! action || form.hasAttribute( 'data-axle-rv-confirmed' ) ) {
 			return;
 		}
 		const top = form.elements.action;
@@ -147,9 +147,9 @@
 		}
 		event.preventDefault();
 		const submitter = event.submitter || form.querySelector( '#doaction' );
-		const message = ( form.getAttribute( 'data-axr-bulk-confirm' ) || '' ).replace( '%d', String( count ) );
-		ask( submitter, message, form.getAttribute( 'data-axr-bulk-label' ) || chosen, () => {
-			form.setAttribute( 'data-axr-confirmed', '1' );
+		const message = ( form.getAttribute( 'data-axle-rv-bulk-confirm' ) || '' ).replace( '%d', String( count ) );
+		ask( submitter, message, form.getAttribute( 'data-axle-rv-bulk-label' ) || chosen, () => {
+			form.setAttribute( 'data-axle-rv-confirmed', '1' );
 			form.requestSubmit( submitter );
 		} );
 	} );
