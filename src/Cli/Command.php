@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * ## EXAMPLES
  *
  *     wp axle-review gate check 42
- *     wp axle-review digest send --user=maria
+ *     wp axle-review digest send --to=maria
  *     wp axle-review prune
  */
 final class Command {
@@ -119,11 +119,11 @@ final class Command {
 	 *
 	 * ## OPTIONS
 	 *
-	 * [--user=<user>]
-	 * : WP-CLI's global user: send only this user's digest, covering the last day.
+	 * [--to=<user>]
+	 * : Send only this user's digest, covering the last day: a user ID, login or email address. Without it, WP-CLI's own --user picks the user, as before.
 	 *
 	 * [--frequency=<frequency>]
-	 * : Without --user, which digests.
+	 * : Without a user, which digests.
 	 * ---
 	 * default: daily
 	 * options:
@@ -137,6 +137,14 @@ final class Command {
 	public function digest_send( $args, $assoc_args ): void {
 		unset( $args );
 		$user_id = get_current_user_id();
+		if ( isset( $assoc_args['to'] ) ) {
+			$user = self::find_user( (string) $assoc_args['to'] );
+			if ( ! $user ) {
+				\WP_CLI::error( sprintf( 'No user matches "%s".', (string) $assoc_args['to'] ) );
+			}
+			$user_id = (int) $user->ID;
+		}
+
 		if ( $user_id ) {
 			$sent = $this->alerts->send_digest( $user_id, DAY_IN_SECONDS );
 			\WP_CLI::success( $sent ? 'Digest sent.' : 'Nothing new since the last digest, so nothing was sent.' );
@@ -145,6 +153,28 @@ final class Command {
 
 		$count = $this->alerts->send_digests( 'hourly' === ( $assoc_args['frequency'] ?? '' ) ? 'hourly' : 'daily' );
 		\WP_CLI::success( sprintf( 'Sent %d digest(s).', $count ) );
+	}
+
+	/**
+	 * A user by ID, login or email address.
+	 *
+	 * @param string $who ID, login or email.
+	 * @return \WP_User|null
+	 */
+	public static function find_user( string $who ): ?\WP_User {
+		$who  = trim( $who );
+		$user = false;
+		if ( ctype_digit( $who ) ) {
+			$user = get_user_by( 'id', (int) $who );
+		}
+		if ( ! $user && is_email( $who ) ) {
+			$user = get_user_by( 'email', $who );
+		}
+		if ( ! $user && '' !== $who ) {
+			$user = get_user_by( 'login', $who );
+		}
+
+		return $user instanceof \WP_User ? $user : null;
 	}
 
 	/**

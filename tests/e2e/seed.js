@@ -34,7 +34,7 @@ function removeFixture() {
 function clearReview() {
 	sql( 'TRUNCATE TABLE wp_axle_review_links' );
 	sql( 'TRUNCATE TABLE wp_axle_review_events' );
-	for ( const name of [ 'axle_review_settings', 'axle_review_paused', 'axle_review_slack', 'axle_review_slack_status', 'axle_review_cache_warning', 'axle_rv_fixture_mail', 'axle_rv_fixture_no_revisions' ] ) {
+	for ( const name of [ 'axle_review_settings', 'axle_review_paused', 'axle_review_slack', 'axle_review_slack_status', 'axle_review_cache_warning', 'axle_rv_fixture_mail', 'axle_rv_fixture_no_revisions', 'axle_rv_fixture_no_unfiltered', 'axle_rv_fixture_trust_proxy' ] ) {
 		try {
 			wp( 'option', 'delete', name );
 		} catch ( error ) {

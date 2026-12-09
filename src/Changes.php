@@ -42,6 +42,12 @@ final class Changes implements Service {
 	public const META_BASE = '_axr_change_base';
 
 	/**
+	 * Post meta on the copy: a hash of each custom field of the live post when
+	 * the copy was made (JSON), so a merge keeps fields edited live meanwhile.
+	 */
+	public const META_BASE_FIELDS = '_axr_change_base_meta';
+
+	/**
 	 * Post meta on the live post: what Undo puts back (JSON).
 	 */
 	public const META_UNDO = '_axr_change_undo';
@@ -327,6 +333,7 @@ final class Changes implements Service {
 		update_post_meta( $copy_id, self::META_OF, (int) $post->ID );
 		update_post_meta( $copy_id, self::META_BASE, (string) Fingerprint::of( $post )['hash'] );
 		self::sync_meta( (int) $post->ID, $copy_id );
+		update_post_meta( $copy_id, self::META_BASE_FIELDS, wp_slash( (string) wp_json_encode( self::meta_hashes( (int) $post->ID ) ) ) );
 
 		// Terms go with the copy so the theme shows it as it will look. They are not merged back (see merge_terms()).
 		foreach ( get_object_taxonomies( $post->post_type ) as $taxonomy ) {
@@ -370,7 +377,10 @@ final class Changes implements Service {
 			return $blocked;
 		}
 
-		if ( ! $overwrite && (string) get_post_meta( $copy_id, self::META_BASE, true ) !== (string) Fingerprint::of( $original )['hash'] ) {
+		// Custom fields only the live page changed are kept; one both sides changed is asked about.
+		$fields = self::meta_plan( self::base_fields( $copy_id ), self::meta_hashes( (int) $original->ID ), self::meta_hashes( $copy_id ) );
+		$edited = (string) get_post_meta( $copy_id, self::META_BASE, true ) !== (string) Fingerprint::of( $original )['hash'] || $fields['conflicts'];
+		if ( ! $overwrite && $edited ) {
 			return new \WP_Error( 'axle_review_live_changed', __( 'The live post was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' ), array( 'status' => 409 ) );
 		}
 
@@ -381,7 +391,7 @@ final class Changes implements Service {
 		set_transient( $lock, 1, MINUTE_IN_SECONDS );
 
 		try {
-			$result = $this->merge( $copy, $original, $user_id );
+			$result = $this->merge( $copy, $original, $user_id, $fields['keep'] );
 		} finally {
 			delete_transient( $lock );
 		}
@@ -395,9 +405,10 @@ final class Changes implements Service {
 	 * @param \WP_Post $copy     Copy.
 	 * @param \WP_Post $original Live post.
 	 * @param int      $user_id  Who publishes.
+	 * @param string[] $keep     Custom fields only the live page changed since the copy was made.
 	 * @return array{original: int, notes: int, undo: bool}|\WP_Error
 	 */
-	private function merge( \WP_Post $copy, \WP_Post $original, int $user_id ) {
+	private function merge( \WP_Post $copy, \WP_Post $original, int $user_id, array $keep = array() ) {
 		$original_id = (int) $original->ID;
 		$copy_id     = (int) $copy->ID;
 
@@ -414,16 +425,13 @@ final class Changes implements Service {
 
 		// 2. The content. Notes that were already on the live post stay on their blocks where the block is unchanged.
 		$content = self::carry_notes( (string) $original->post_content, (string) $copy->post_content );
-		$updated = wp_update_post(
-			wp_slash(
-				array(
-					'ID'           => $original_id,
-					'post_title'   => $copy->post_title,
-					'post_content' => $content,
-					'post_excerpt' => $copy->post_excerpt,
-				)
-			),
-			true
+		$updated = self::write_stored(
+			array(
+				'ID'           => $original_id,
+				'post_title'   => $copy->post_title,
+				'post_content' => $content,
+				'post_excerpt' => $copy->post_excerpt,
+			)
 		);
 
 		if ( is_wp_error( $updated ) ) {
@@ -433,7 +441,7 @@ final class Changes implements Service {
 		}
 
 		// 3. Meta and featured image, then terms when a site asks for it.
-		self::sync_meta( $copy_id, $original_id );
+		self::sync_meta( $copy_id, $original_id, $keep );
 		$this->merge_terms( $copy, $original );
 
 		// 4. The copy's Notes belong to the live post now.
@@ -473,16 +481,42 @@ final class Changes implements Service {
 	}
 
 	/**
-	 * Copies post meta from one post to another: every key except the skipped
-	 * ones. A key the target has and the source lacks is removed, so the target
-	 * ends up like the source.
+	 * Writes content that is already stored (the copy, or the live version kept
+	 * for Undo) to a post. kses is off for this write, as when the copy was
+	 * made: nothing new enters, and a user who may not write unfiltered HTML
+	 * (multisite site admins, DISALLOW_UNFILTERED_HTML) would otherwise
+	 * silently lose an embed, a form or a Custom HTML block.
 	 *
-	 * @param int $from Source post.
-	 * @param int $to   Target post.
+	 * @param array $postarr Unslashed fields for wp_update_post(), with ID.
+	 * @return int|\WP_Error
 	 */
-	public static function sync_meta( int $from, int $to ): void {
-		$source = self::syncable_meta( $from );
-		$target = self::syncable_meta( $to );
+	public static function write_stored( array $postarr ) {
+		$kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		if ( $kses ) {
+			kses_remove_filters();
+		}
+
+		try {
+			return wp_update_post( wp_slash( $postarr ), true );
+		} finally {
+			if ( $kses ) {
+				kses_init_filters();
+			}
+		}
+	}
+
+	/**
+	 * Copies post meta from one post to another: every key except the skipped
+	 * ones and the kept ones. A key the target has and the source lacks is
+	 * removed, so the target ends up like the source.
+	 *
+	 * @param int      $from Source post.
+	 * @param int      $to   Target post.
+	 * @param string[] $keep Keys left as they are on the target.
+	 */
+	public static function sync_meta( int $from, int $to, array $keep = array() ): void {
+		$source = array_diff_key( self::syncable_meta( $from ), array_flip( $keep ) );
+		$target = array_diff_key( self::syncable_meta( $to ), array_flip( $keep ) );
 
 		foreach ( array_keys( $target ) as $key ) {
 			if ( ! array_key_exists( $key, $source ) ) {
@@ -498,6 +532,66 @@ final class Changes implements Service {
 				}
 			}
 		}
+	}
+
+	/**
+	 * A hash of each custom field that moves between a live post and its copy.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string, string> Key => hash of its values.
+	 */
+	public static function meta_hashes( int $post_id ): array {
+		return array_map( static fn( $values ): string => md5( (string) wp_json_encode( $values ) ), self::syncable_meta( $post_id ) );
+	}
+
+	/**
+	 * The custom field hashes of the live post when a copy was made.
+	 *
+	 * @param int $copy_id Copy ID.
+	 * @return array<string, string>|null Null for a copy made before they were recorded.
+	 */
+	private static function base_fields( int $copy_id ): ?array {
+		$stored = json_decode( (string) get_post_meta( $copy_id, self::META_BASE_FIELDS, true ), true );
+
+		return is_array( $stored ) ? array_map( 'strval', $stored ) : null;
+	}
+
+	/**
+	 * Which custom fields a merge leaves alone, and which both sides changed.
+	 * A field the live page changed (or added, or removed) after the copy was
+	 * made, and the copy did not, is kept. A field both changed, to different
+	 * values, is a conflict.
+	 *
+	 * @param array<string, string>|null $base Hashes when the copy was made, null when unknown.
+	 * @param array<string, string>      $live Hashes of the live post now.
+	 * @param array<string, string>      $copy Hashes of the copy now.
+	 * @return array{keep: string[], conflicts: string[]}
+	 */
+	public static function meta_plan( ?array $base, array $live, array $copy ): array {
+		$plan = array(
+			'keep'      => array(),
+			'conflicts' => array(),
+		);
+		if ( null === $base ) {
+			return $plan;
+		}
+
+		foreach ( array_keys( $live + $base ) as $key ) {
+			$key  = (string) $key;
+			$was  = $base[ $key ] ?? null;
+			$now  = $live[ $key ] ?? null;
+			$mine = $copy[ $key ] ?? null;
+			if ( $now === $was || $mine === $now ) {
+				continue;
+			}
+			if ( $mine === $was ) {
+				$plan['keep'][] = $key;
+			} else {
+				$plan['conflicts'][] = $key;
+			}
+		}
+
+		return $plan;
 	}
 
 	/**
@@ -588,7 +682,7 @@ final class Changes implements Service {
 	}
 
 	/**
-	 * Moves every Note of the copy (threads, replies, resolved ones) to the live post.
+	 * Moves every Note of the copy (threads, replies, resolved ones) and their reactions to the live post.
 	 *
 	 * @param int $copy_id     Copy.
 	 * @param int $original_id Live post.
@@ -597,7 +691,7 @@ final class Changes implements Service {
 	private function move_notes( int $copy_id, int $original_id ): int {
 		global $wpdb;
 
-		$ids = get_comments(
+		$notes = get_comments(
 			array(
 				'post_id' => $copy_id,
 				'type'    => 'note',
@@ -606,9 +700,21 @@ final class Changes implements Service {
 				'number'  => 0,
 			)
 		);
-		if ( ! $ids ) {
+		if ( ! $notes ) {
 			return 0;
 		}
+
+		// Emoji reactions on notes (WordPress 7.2) are comments of their own type; they go with their notes.
+		$reactions = get_comments(
+			array(
+				'post_id' => $copy_id,
+				'type'    => 'reaction',
+				'status'  => 'all',
+				'fields'  => 'ids',
+				'number'  => 0,
+			)
+		);
+		$ids       = array_merge( (array) $notes, (array) $reactions );
 
 		foreach ( array_chunk( array_map( 'intval', $ids ), 200 ) as $chunk ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Moving comment rows between two posts; the cache is cleared right after.
@@ -618,7 +724,7 @@ final class Changes implements Service {
 
 		Notes::flush();
 
-		return count( $ids );
+		return count( $notes );
 	}
 
 	/**
@@ -771,16 +877,13 @@ final class Changes implements Service {
 			return new \WP_Error( 'axle_review_undo_edited', __( 'The post was edited after the change went live. Undoing the change also removes those edits.', 'axle-review' ), array( 'status' => 409 ) );
 		}
 
-		$updated = wp_update_post(
-			wp_slash(
-				array(
-					'ID'           => $post_id,
-					'post_title'   => (string) $record['title'],
-					'post_content' => (string) $record['content'],
-					'post_excerpt' => (string) $record['excerpt'],
-				)
-			),
-			true
+		$updated = self::write_stored(
+			array(
+				'ID'           => $post_id,
+				'post_title'   => (string) $record['title'],
+				'post_content' => (string) $record['content'],
+				'post_excerpt' => (string) $record['excerpt'],
+			)
 		);
 		if ( is_wp_error( $updated ) ) {
 			return $updated;
@@ -1087,13 +1190,15 @@ final class Changes implements Service {
 	/* Content helpers. */
 
 	/**
-	 * Removes every Note ID from a post's blocks. A copy starts with no Notes.
+	 * Removes every Note ID from a post's blocks, and the markers of notes on
+	 * selected text (WordPress 7.1+). A copy starts with no Notes: the live
+	 * post's notes stay on the live post.
 	 *
 	 * @param string $content Block markup.
 	 * @return string
 	 */
 	public static function strip_note_ids( string $content ): string {
-		if ( false === strpos( $content, 'noteId' ) ) {
+		if ( false === strpos( $content, 'noteId' ) && false === strpos( $content, 'wp-note' ) ) {
 			return $content;
 		}
 
@@ -1106,6 +1211,14 @@ final class Changes implements Service {
 					unset( $blocks[ $key ]['attrs']['metadata']['noteId'] );
 					if ( ! $blocks[ $key ]['attrs']['metadata'] ) {
 						unset( $blocks[ $key ]['attrs']['metadata'] );
+					}
+				}
+				if ( isset( $block['innerHTML'] ) ) {
+					$blocks[ $key ]['innerHTML'] = Fingerprint::without_note_markers( (string) $block['innerHTML'] );
+				}
+				foreach ( (array) ( $block['innerContent'] ?? array() ) as $at => $piece ) {
+					if ( is_string( $piece ) ) {
+						$blocks[ $key ]['innerContent'][ $at ] = Fingerprint::without_note_markers( $piece );
 					}
 				}
 				if ( ! empty( $block['innerBlocks'] ) ) {
@@ -1145,8 +1258,9 @@ final class Changes implements Service {
 				$ids = Anchor::note_ids( $block );
 				if ( $ids ) {
 					$wanted[] = array(
-						'key' => (string) $block['blockName'] . '|' . Anchor::hash( $block ),
-						'ids' => $ids,
+						'key'   => (string) $block['blockName'] . '|' . Anchor::hash( $block ),
+						'ids'   => $ids,
+						'block' => $block,
 					);
 				}
 			}
@@ -1174,9 +1288,48 @@ final class Changes implements Service {
 					$new_blocks = $next;
 				}
 			}
+
+			$live = (array) $entry['block'];
+			$next = Anchor::update_at( $new_blocks, $path, static fn( array $block ): array => self::with_note_markers( $live, $block ) );
+			if ( null !== $next ) {
+				$new_blocks = $next;
+			}
 		}
 
 		return serialize_blocks( $new_blocks );
+	}
+
+	/**
+	 * A block of the new content with the live block's markup, when the live
+	 * markup only adds markers of notes on selected text. Otherwise the new
+	 * block as it is: its notes stay on the block, without a text marker.
+	 *
+	 * @param array $live  Live block.
+	 * @param array $block New block.
+	 * @return array
+	 */
+	private static function with_note_markers( array $live, array $block ): array {
+		$live_html = (string) ( $live['innerHTML'] ?? '' );
+		if ( false === strpos( $live_html, 'wp-note' ) || Fingerprint::without_note_markers( $live_html ) !== (string) ( $block['innerHTML'] ?? '' ) ) {
+			return $block;
+		}
+
+		$live_pieces = array_values( (array) ( $live['innerContent'] ?? array() ) );
+		$new_pieces  = array_values( (array) ( $block['innerContent'] ?? array() ) );
+		if ( count( $live_pieces ) !== count( $new_pieces ) ) {
+			return $block;
+		}
+		foreach ( $live_pieces as $at => $piece ) {
+			$same = is_string( $piece ) ? Fingerprint::without_note_markers( $piece ) === $new_pieces[ $at ] : $piece === $new_pieces[ $at ];
+			if ( ! $same ) {
+				return $block;
+			}
+		}
+
+		$block['innerHTML']    = $live_html;
+		$block['innerContent'] = $live_pieces;
+
+		return $block;
 	}
 
 	/**

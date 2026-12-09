@@ -44,7 +44,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 **Sign-off that notices later edits:**
 
 * The editor panel and the posts list show the review state: "2 of 3 approved" or "Changes requested by Priya", with each decision, name and time.
-* Each approval remembers the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. A note on a block does not count as an edit.
+* Each approval remembers the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. A note on a block, or on selected text, does not count as an edit.
 * Ask again with one click. The reviewer gets a new link, by email when the link has an address, and sees only what changed since they answered.
 * Every answer is also a Note on the post, so it shows in Dashboard > Notes.
 
@@ -108,7 +108,7 @@ No. WordPress still emails the post author about notes made in the editor and, o
 
 = What happens to an approval when someone edits the post? =
 
-It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
+It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. Adding a note, on a block or on selected text, is not an edit. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
 
 = Why does Ask again change the link? =
 

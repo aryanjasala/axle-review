@@ -58,6 +58,33 @@ final class FingerprintTest extends ReviewTestCase {
 		$this->assertNotSame( $before, Fingerprint::of( $this->post() )['hash'], 'A renamed block is an edit.' );
 	}
 
+	public function test_an_inline_note_on_selected_text_is_not_an_edit(): void {
+		$before = Fingerprint::of( $this->post() )['hash'];
+
+		// WordPress 7.1+: a note on a selection wraps it in a marker and adds the ID to the block.
+		$this->blocks[2]['innerHTML']         = '<p>T<mark class="wp-note" data-id="12">w</mark>o</p>';
+		$this->blocks[2]['attrs']['metadata'] = array( 'noteId' => array( 12 ) );
+		$this->assertSame( $before, Fingerprint::of( $this->post() )['hash'] );
+
+		// Two notes, one inside the other, with the class among others.
+		$this->blocks[2]['innerHTML'] = '<p><mark data-id="13" class="x wp-note">T<mark class="wp-note" data-id="12">w</mark></mark>o</p>';
+		$this->assertSame( $before, Fingerprint::of( $this->post() )['hash'] );
+	}
+
+	public function test_a_highlight_that_is_not_a_note_still_counts(): void {
+		$before = Fingerprint::of( $this->post() )['hash'];
+
+		$this->blocks[2]['innerHTML'] = '<p>T<mark class="has-inline-color">w</mark>o</p>';
+		$this->assertNotSame( $before, Fingerprint::of( $this->post() )['hash'] );
+
+		$this->blocks[2]['innerHTML'] = '<p>T<mark class="wp-note-foo">w</mark>o</p>';
+		$this->assertNotSame( $before, Fingerprint::of( $this->post() )['hash'] );
+
+		// A highlight around a note keeps its own tags, and escaped text is not a tag.
+		$this->assertSame( '<p><mark class="hl">Tw</mark>o</p>', Fingerprint::without_note_markers( '<p><mark class="hl">T<mark class="wp-note" data-id="4">w</mark></mark>o</p>' ) );
+		$this->assertSame( '<p>&lt;mark class="wp-note"&gt;</p>', Fingerprint::without_note_markers( '<p>&lt;mark class="wp-note"&gt;</p>' ) );
+	}
+
 	public function test_text_attributes_title_excerpt_and_image_each_change_the_hash(): void {
 		$base = Fingerprint::of( $this->post() )['hash'];
 

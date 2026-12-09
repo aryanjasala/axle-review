@@ -64,3 +64,21 @@ add_shortcode(
 		return '<ul class="axle-rv-leak-test">' . $items . '</ul>';
 	}
 );
+
+// Nobody may write unfiltered HTML, as for site admins on multisite: wp option update axle_rv_fixture_no_unfiltered 1
+add_filter(
+	'map_meta_cap',
+	static function ( $caps, $cap ) {
+		return 'unfiltered_html' === $cap && get_option( 'axle_rv_fixture_no_unfiltered' ) ? array( 'do_not_allow' ) : $caps;
+	},
+	10,
+	2
+);
+
+// The test browser stands in for a CDN: wp option update axle_rv_fixture_trust_proxy 1
+add_filter(
+	'axle_review_trusted_proxies',
+	static function ( $proxies ) {
+		return get_option( 'axle_rv_fixture_trust_proxy' ) ? array( '0.0.0.0/0', '::/0' ) : $proxies;
+	}
+);

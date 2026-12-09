@@ -129,6 +129,35 @@ final class AlertsTest extends ReviewTestCase {
 		$this->assertFalse( ( new Alerts() )->send_digest( 3, DAY_IN_SECONDS ) );
 	}
 
+	public function test_a_failed_digest_email_is_tried_again_next_time(): void {
+		Functions\when( 'get_comments' )->alias(
+			fn( $args ) => isset( $args['meta_query'] ) ? array( $this->note() ) : array()
+		);
+		Functions\when( 'wp_mail' )->justReturn( false );
+		$this->user_meta[3]['axle_review_digest_sent'] = time() - HOUR_IN_SECONDS;
+
+		$this->assertFalse( ( new Alerts() )->send_digest( 3, DAY_IN_SECONDS ) );
+		$this->assertEqualsWithDelta( time() - HOUR_IN_SECONDS, $this->user_meta[3]['axle_review_digest_sent'], 2, 'The notes stay in the next digest.' );
+	}
+
+	public function test_digests_reach_every_user_who_chose_them(): void {
+		Filters\expectApplied( 'axle_review_digest_batch_size' )->andReturn( 2 );
+		$pages = array();
+		Functions\when( 'get_users' )->alias(
+			static function ( $args ) use ( &$pages ) {
+				$pages[] = (int) $args['paged'];
+				$all     = array( 11, 12, 13, 14, 15 );
+				return array_slice( $all, ( (int) $args['paged'] - 1 ) * (int) $args['number'], (int) $args['number'] );
+			}
+		);
+		Functions\when( 'get_comments' )->alias(
+			fn( $args ) => isset( $args['meta_query'] ) ? array( $this->note() ) : array()
+		);
+
+		$this->assertSame( 5, ( new Alerts() )->send_digests( 'daily' ) );
+		$this->assertSame( array( 1, 2, 3 ), $pages );
+	}
+
 	public function test_slack_uses_the_payload_filter_and_reports_failures(): void {
 		$this->options['axle_review_slack'] = 'https://hooks.slack.com/services/x';
 		Filters\expectApplied( 'axle_review_slack_payload' )->once()->with( array( 'text' => 'Hello' ), 'test', array() )->andReturn( array( 'text' => 'Changed' ) );
