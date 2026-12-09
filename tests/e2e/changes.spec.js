@@ -85,7 +85,9 @@ test.describe( 'Review a change to a live page', () => {
 		const permalink = php( `echo get_permalink( ${ original } );` );
 
 		// Things that belong to the live page and must survive.
-		php( `wp_insert_comment( array( 'comment_post_ID' => ${ original }, 'comment_content' => 'Great page', 'comment_author' => 'Visitor', 'comment_approved' => 1 ) ); wp_set_object_terms( ${ original }, array( 'Plans' ), 'category' ); update_post_meta( ${ original }, 'price_label', 'from 12' ); update_post_meta( ${ original }, '_thumbnail_id', 0 ); delete_post_meta( ${ original }, '_thumbnail_id' );` );
+		php( `wp_insert_comment( array( 'comment_post_ID' => ${ original }, 'comment_content' => 'Great page', 'comment_author' => 'Visitor', 'comment_approved' => 1 ) ); wp_set_object_terms( ${ original }, array( 'Plans' ), 'category' ); update_post_meta( ${ original }, '_thumbnail_id', 0 ); delete_post_meta( ${ original }, '_thumbnail_id' );` );
+		// A custom field the live page already had when the copy was made (so the copy has it too).
+		php( `update_post_meta( ${ original }, 'price_label', 'from 12' ); update_post_meta( ${ copy }, 'price_label', 'from 12' ); update_post_meta( ${ copy }, AryanX\\Axle\\Review\\Changes::META_BASE_FIELDS, wp_slash( wp_json_encode( AryanX\\Axle\\Review\\Changes::meta_hashes( ${ original } ) ) ) );` );
 		// The copy changed a custom field and left a note from a reviewer.
 		php( `update_post_meta( ${ copy }, 'price_label', 'from 15' );` );
 		const reviewer = await guestNote( browser, link.url, { text: 'Is 15 final?', name: 'Priya', path: '2' } );

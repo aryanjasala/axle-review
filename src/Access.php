@@ -232,7 +232,8 @@ final class Access {
 			 */
 			'ttl'    => max( MINUTE_IN_SECONDS, min( HOUR_IN_SECONDS, (int) apply_filters( 'axle_review_code_ttl', 10 * MINUTE_IN_SECONDS ) ) ),
 			/**
-			 * Filters how many wrong codes or passwords lock a link out for 15 minutes.
+			 * Filters how many wrong codes or passwords lock a visitor out of a link
+			 * (for 15 minutes by default, see axle_review_lockout_duration).
 			 *
 			 * @param int $tries Default 5, between 1 and 20.
 			 */
@@ -241,12 +242,83 @@ final class Access {
 	}
 
 	/**
-	 * Transient key of the failure counter of one visitor (by IP address).
+	 * How long a lockout and the code send limit last.
+	 *
+	 * @return int Seconds.
+	 */
+	public static function lockout(): int {
+		/**
+		 * Filters how long a visitor stays locked out of a link after too many
+		 * wrong codes or passwords, and how long the code send limit lasts.
+		 *
+		 * @param int $seconds Default 15 minutes, between 1 minute and 1 day.
+		 */
+		return max( MINUTE_IN_SECONDS, min( DAY_IN_SECONDS, (int) apply_filters( 'axle_review_lockout_duration', 15 * MINUTE_IN_SECONDS ) ) );
+	}
+
+	/**
+	 * How many codes one visitor may ask for on one link within the lockout time.
+	 *
+	 * @return int
+	 */
+	public static function send_limit(): int {
+		/**
+		 * Filters how many email codes one visitor may ask for on one link
+		 * within the lockout time (15 minutes by default).
+		 *
+		 * @param int $limit Default 5, between 1 and 20.
+		 */
+		return max( 1, min( 20, (int) apply_filters( 'axle_review_code_send_limit', 5 ) ) );
+	}
+
+	/**
+	 * How many codes one link sends within the lockout time, from every visitor together.
+	 *
+	 * @return int
+	 */
+	public static function send_ceiling(): int {
+		/**
+		 * Filters how many email codes a link sends within the lockout time,
+		 * from every visitor together. It stops a flood of emails to the
+		 * reviewer; a single visitor is stopped sooner (axle_review_code_send_limit).
+		 *
+		 * @param int $ceiling Default four times the per-visitor limit, between 1 and 100.
+		 */
+		return max( 1, min( 100, (int) apply_filters( 'axle_review_link_send_ceiling', self::send_limit() * 4 ) ) );
+	}
+
+	/**
+	 * A key for one visitor (by IP address) on one link, so reviewers behind
+	 * one office or CDN address do not share a counter across links.
+	 *
+	 * @param string $kind    What is counted.
+	 * @param int    $link_id Link ID.
+	 * @return string
+	 */
+	private static function visitor_key( string $kind, int $link_id ): string {
+		return 'axle_review_' . $kind . '_' . substr( md5( Events::raw_ip() . '|' . $link_id . '|' . wp_salt( 'nonce' ) ), 0, 16 );
+	}
+
+	/**
+	 * Transient key of the failure counter of one visitor on one link.
+	 *
+	 * @param int $link_id Link ID.
+	 * @return string
+	 */
+	private static function ip_fail_key( int $link_id ): string {
+		return self::visitor_key( 'fails_ip', $link_id );
+	}
+
+	/**
+	 * Wait message for a lockout.
 	 *
 	 * @return string
 	 */
-	private static function ip_fail_key(): string {
-		return 'axle_review_fails_ip_' . substr( md5( Events::raw_ip() . wp_salt( 'nonce' ) ), 0, 16 );
+	private static function wait_message(): string {
+		$minutes = (int) ceil( self::lockout() / MINUTE_IN_SECONDS );
+
+		/* translators: %d: minutes. */
+		return sprintf( _n( 'Too many tries. Wait %d minute and try again.', 'Too many tries. Wait %d minutes and try again.', $minutes, 'axle-review' ), $minutes );
 	}
 
 	/**
@@ -271,8 +343,8 @@ final class Access {
 
 		/**
 		 * Filters how many wrong codes or passwords, from all visitors together,
-		 * lock a link for 15 minutes. A single visitor is stopped much sooner, by
-		 * the per-visitor limit (axle_review_code_max_tries).
+		 * lock a link for the lockout time. A single visitor is stopped much
+		 * sooner, by the per-visitor limit (axle_review_code_max_tries).
 		 *
 		 * @param int $ceiling Default ten times the per-visitor limit, between 5 and 500.
 		 */
@@ -287,7 +359,7 @@ final class Access {
 	 * @return bool
 	 */
 	public function locked( int $link_id ): bool {
-		return (int) get_transient( self::ip_fail_key() ) >= self::code_rules()['tries'] || (int) get_transient( self::link_fail_key( $link_id ) ) >= self::link_ceiling();
+		return (int) get_transient( self::ip_fail_key( $link_id ) ) >= self::code_rules()['tries'] || (int) get_transient( self::link_fail_key( $link_id ) ) >= self::link_ceiling();
 	}
 
 	/**
@@ -299,9 +371,9 @@ final class Access {
 	 */
 	private function fail( array $link ): void {
 		$link_id = (int) $link['id'];
-		$ip      = (int) get_transient( self::ip_fail_key() ) + 1;
-		set_transient( self::ip_fail_key(), $ip, 15 * MINUTE_IN_SECONDS );
-		set_transient( self::link_fail_key( $link_id ), (int) get_transient( self::link_fail_key( $link_id ) ) + 1, 15 * MINUTE_IN_SECONDS );
+		$ip      = (int) get_transient( self::ip_fail_key( $link_id ) ) + 1;
+		set_transient( self::ip_fail_key( $link_id ), $ip, self::lockout() );
+		set_transient( self::link_fail_key( $link_id ), (int) get_transient( self::link_fail_key( $link_id ) ) + 1, self::lockout() );
 
 		$limit = self::code_rules()['tries'];
 		if ( $limit === $ip ) {
@@ -312,9 +384,11 @@ final class Access {
 	/**
 	 * Clears the visitor's failure counter after a success. The link's backstop
 	 * is left to run out, so a guesser cannot reset it by passing once.
+	 *
+	 * @param int $link_id Link ID.
 	 */
-	private function clear_fails(): void {
-		delete_transient( self::ip_fail_key() );
+	private function clear_fails( int $link_id ): void {
+		delete_transient( self::ip_fail_key( $link_id ) );
 	}
 
 	/**
@@ -358,10 +432,11 @@ final class Access {
 		$subject = sprintf( __( '[%1$s] Someone keeps failing the code on "%2$s"', 'axle-review' ), $site, $label );
 		$message = sprintf(
 			/* translators: 1: link label, 2: number of wrong tries, 3: address of the Review Links screen. */
-			__( "Someone failed the code or password of the review link \"%1\$s\" %2\$d times in a row. They are locked out for 15 minutes.\n\nIf this is not the person you shared it with, revoke the link. If it is, ask them again and they get a new link.\n\nRevoke or ask again here:\n%3\$s", 'axle-review' ),
+			__( "Someone failed the code or password of the review link \"%1\$s\" %2\$d times in a row. They are locked out for %4\$d minutes. Other reviewers can still open it.\n\nIf this is not the person you shared it with, revoke the link. If it is, ask them again and they get a new link.\n\nRevoke or ask again here:\n%3\$s", 'axle-review' ),
 			$label,
 			self::code_rules()['tries'],
-			Admin\LinksPage::url( array( 'post_id' => (int) $link['post_id'] ) )
+			Admin\LinksPage::url( array( 'post_id' => (int) $link['post_id'] ) ),
+			(int) ceil( self::lockout() / MINUTE_IN_SECONDS )
 		);
 
 		$subject = Alerts::subject( $subject, 'guessing', array( 'link' => $link ) );
@@ -383,15 +458,22 @@ final class Access {
 		}
 
 		if ( $this->locked( (int) $link['id'] ) ) {
-			return new \WP_Error( 'axle_review_locked', __( 'Too many tries. Wait 15 minutes and try again.', 'axle-review' ) );
+			return new \WP_Error( 'axle_review_locked', self::wait_message() );
 		}
 
-		$sent_key = 'axle_review_codes_sent_' . (int) $link['id'];
-		$sent     = (int) get_transient( $sent_key );
-		if ( $sent >= 5 ) {
-			return new \WP_Error( 'axle_review_too_many_codes', __( 'Several codes were sent already. Wait 15 minutes and try again.', 'axle-review' ) );
+		// Counted for each visitor, so someone holding a forwarded link cannot use up the reviewer's sends,
+		// and for the link, so many visitors together cannot flood the reviewer's inbox.
+		$mine_key = self::visitor_key( 'codes_sent', (int) $link['id'] );
+		$link_key = 'axle_review_codes_sent_' . (int) $link['id'];
+		$mine     = (int) get_transient( $mine_key );
+		$all      = (int) get_transient( $link_key );
+		if ( $mine >= self::send_limit() || $all >= self::send_ceiling() ) {
+			$minutes = (int) ceil( self::lockout() / MINUTE_IN_SECONDS );
+			/* translators: %d: minutes. */
+			return new \WP_Error( 'axle_review_too_many_codes', sprintf( _n( 'Several codes were sent already. Wait %d minute and try again.', 'Several codes were sent already. Wait %d minutes and try again.', $minutes, 'axle-review' ), $minutes ) );
 		}
-		set_transient( $sent_key, $sent + 1, 15 * MINUTE_IN_SECONDS );
+		set_transient( $mine_key, $mine + 1, self::lockout() );
+		set_transient( $link_key, $all + 1, self::lockout() );
 
 		$rules = self::code_rules();
 		$code  = '';
@@ -518,8 +600,10 @@ final class Access {
 	/**
 	 * Checks an email code.
 	 *
-	 * A wrong try never lengthens a code's life. After the allowed number of
-	 * wrong tries the codes are dropped and the reviewer asks for a new one.
+	 * A wrong try never lengthens a code's life. Wrong tries count against the
+	 * visitor who made them, never against the codes: someone guessing with a
+	 * forwarded link locks only themselves out, and the codes in the
+	 * reviewer's inbox keep working.
 	 *
 	 * @param array  $link Link.
 	 * @param string $code Code typed.
@@ -528,7 +612,7 @@ final class Access {
 	public function check_code( array $link, string $code ) {
 		$link_id = (int) $link['id'];
 		if ( $this->locked( $link_id ) ) {
-			return new \WP_Error( 'axle_review_locked', __( 'Too many tries. Wait 15 minutes and try again.', 'axle-review' ) );
+			return new \WP_Error( 'axle_review_locked', self::wait_message() );
 		}
 
 		$now    = time();
@@ -540,7 +624,7 @@ final class Access {
 			foreach ( $state['codes'] as $entry ) {
 				if ( hash_equals( $entry['hash'], $digest ) ) {
 					delete_transient( 'axle_review_code_' . $link_id );
-					$this->clear_fails();
+					$this->clear_fails( $link_id );
 					$this->events->add( $link_id, 'code_ok' );
 					return true;
 				}
@@ -549,17 +633,6 @@ final class Access {
 
 		$this->fail( $link );
 		$this->events->add( $link_id, 'code_fail' );
-		if ( $state ) {
-			++$state['tries'];
-			if ( $state['tries'] >= self::code_rules()['tries'] ) {
-				delete_transient( 'axle_review_code_' . $link_id );
-				$this->tell_creator( $link );
-			} else {
-				// Same end time as before: a wrong try does not give the code more time.
-				$left = max( 1, (int) max( array_column( $state['codes'], 'until' ) ) - $now );
-				set_transient( 'axle_review_code_' . $link_id, $state, $left );
-			}
-		}
 
 		/**
 		 * Fires after a wrong or expired email code.
@@ -581,12 +654,12 @@ final class Access {
 	public function check_password( array $link, string $password ) {
 		$link_id = (int) $link['id'];
 		if ( $this->locked( $link_id ) ) {
-			return new \WP_Error( 'axle_review_locked', __( 'Too many tries. Wait 15 minutes and try again.', 'axle-review' ) );
+			return new \WP_Error( 'axle_review_locked', self::wait_message() );
 		}
 
 		$password = sanitize_text_field( $password );
 		if ( '' !== $password && wp_check_password( $password, (string) $link['password_hash'] ) ) {
-			$this->clear_fails();
+			$this->clear_fails( $link_id );
 			return true;
 		}
 

@@ -54,8 +54,8 @@ final class Events {
 	 * @return string
 	 */
 	public static function ip(): string {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : ''; // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Stored anonymised for the activity log and rate limits.
-		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+		$ip = self::client_ip();
+		if ( '' === $ip ) {
 			return '';
 		}
 
@@ -77,8 +77,90 @@ final class Events {
 	 * @return string
 	 */
 	public static function raw_ip(): string {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : ''; // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Hashed into rate-limit keys.
-		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+		return self::client_ip();
+	}
+
+	/**
+	 * The visitor's IP address. It is the address that connected, unless that
+	 * is a trusted proxy (a CDN or load balancer the site lists with
+	 * axle_review_trusted_proxies): then it is the first address from the right
+	 * of X-Forwarded-For that is not a trusted proxy. A visitor who sends the
+	 * header straight to the site cannot choose an address this way.
+	 *
+	 * @return string An empty string when there is no valid address.
+	 */
+	public static function client_ip(): string {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : ''; // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Hashed into rate-limit keys, stored anonymised.
+		$ip     = filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '';
+
+		/**
+		 * Filters the proxies whose X-Forwarded-For header is believed: a CDN or
+		 * a load balancer in front of the site. Without them, every reviewer
+		 * behind the proxy has the proxy's address.
+		 *
+		 * @param string[] $proxies IP addresses or CIDR ranges, such as 10.0.0.0/8. Default none.
+		 */
+		$proxies = array_values( array_filter( array_map( 'strval', (array) apply_filters( 'axle_review_trusted_proxies', array() ) ) ) );
+		if ( '' !== $ip && $proxies && self::in_ranges( $ip, $proxies ) ) {
+			$forwarded = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : ''; // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders -- Read only when the connection comes from a trusted proxy.
+			foreach ( array_reverse( array_map( 'trim', explode( ',', $forwarded ) ) ) as $hop ) {
+				if ( ! filter_var( $hop, FILTER_VALIDATE_IP ) ) {
+					break;
+				}
+				$ip = $hop;
+				if ( ! self::in_ranges( $hop, $proxies ) ) {
+					break;
+				}
+			}
+		}
+
+		/**
+		 * Filters the visitor's IP address, used for the per-visitor limits on
+		 * codes and passwords and, anonymised, in link activity.
+		 *
+		 * @param string $ip     The address worked out from the connection and trusted proxies.
+		 * @param string $remote The address that connected (REMOTE_ADDR).
+		 */
+		$filtered = (string) apply_filters( 'axle_review_client_ip', $ip, $remote );
+
+		return filter_var( $filtered, FILTER_VALIDATE_IP ) ? $filtered : $ip;
+	}
+
+	/**
+	 * Whether an IP address is one of the addresses or in one of the CIDR ranges.
+	 *
+	 * @param string   $ip     IPv4 or IPv6 address.
+	 * @param string[] $ranges Addresses and ranges.
+	 * @return bool
+	 */
+	private static function in_ranges( string $ip, array $ranges ): bool {
+		$packed = filter_var( $ip, FILTER_VALIDATE_IP ) ? inet_pton( $ip ) : false;
+		if ( false === $packed ) {
+			return false;
+		}
+
+		foreach ( $ranges as $range ) {
+			$parts = explode( '/', trim( (string) $range ), 2 );
+			$net   = filter_var( $parts[0], FILTER_VALIDATE_IP ) ? inet_pton( $parts[0] ) : false;
+			if ( false === $net || strlen( $net ) !== strlen( $packed ) ) {
+				continue;
+			}
+
+			$size  = strlen( $packed ) * 8;
+			$bits  = isset( $parts[1] ) && is_numeric( $parts[1] ) ? max( 0, min( $size, (int) $parts[1] ) ) : $size;
+			$bytes = intdiv( $bits, 8 );
+			$rest  = $bits % 8;
+			if ( substr( $packed, 0, $bytes ) !== substr( $net, 0, $bytes ) ) {
+				continue;
+			}
+			if ( $rest && ( ord( $packed[ $bytes ] ) >> ( 8 - $rest ) ) !== ( ord( $net[ $bytes ] ) >> ( 8 - $rest ) ) ) {
+				continue;
+			}
+
+			return true;
+		}
+
+		return false;
 	}
 
 	/**

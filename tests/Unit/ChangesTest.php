@@ -143,6 +143,99 @@ final class ChangesTest extends ReviewTestCase {
 		$this->assertSame( array( 6 ), $merged[1]['attrs']['metadata']['noteId'] );
 	}
 
+	public function test_a_copy_starts_without_the_markers_of_notes_on_selected_text(): void {
+		$marked                 = $this->block( 'T<mark class="wp-note" data-id="7">w</mark>o', array( 7 ) );
+		$marked['innerContent'] = array( $marked['innerHTML'] );
+		$highlight              = $this->block( '<mark class="hl">Lit</mark>' );
+
+		$clean = json_decode( Changes::strip_note_ids( (string) wp_json_encode( array( $marked, $highlight ) ) ), true );
+
+		$this->assertSame( '<p>Two</p>', $clean[0]['innerHTML'] );
+		$this->assertSame( array( '<p>Two</p>' ), $clean[0]['innerContent'] );
+		$this->assertSame( array(), $clean[0]['attrs'] );
+		$this->assertSame( '<p><mark class="hl">Lit</mark></p>', $clean[1]['innerHTML'], 'Only note markers go.' );
+	}
+
+	public function test_a_note_on_selected_text_keeps_its_marker_when_the_block_is_unchanged(): void {
+		$marked                 = $this->block( 'T<mark class="wp-note" data-id="7">w</mark>o', array( 7 ) );
+		$marked['innerContent'] = array( $marked['innerHTML'] );
+		$same                   = $this->block( 'Two' );
+		$same['innerContent']   = array( '<p>Two</p>' );
+		$other                  = $this->block( 'Old', array( 8 ) );
+		$other['innerHTML']     = '<p><mark class="wp-note" data-id="8">Old</mark></p>';
+		$other['innerContent']  = array( $other['innerHTML'] );
+		$edited                 = $this->block( 'New' );
+		$edited['innerContent'] = array( '<p>New</p>' );
+
+		$merged = json_decode( Changes::carry_notes( (string) wp_json_encode( array( $marked, $other ) ), (string) wp_json_encode( array( $same, $edited ) ) ), true );
+
+		$this->assertSame( '<p>T<mark class="wp-note" data-id="7">w</mark>o</p>', $merged[0]['innerHTML'] );
+		$this->assertSame( array( '<p>T<mark class="wp-note" data-id="7">w</mark>o</p>' ), $merged[0]['innerContent'] );
+		$this->assertSame( array( 7 ), $merged[0]['attrs']['metadata']['noteId'] );
+		$this->assertSame( '<p>New</p>', $merged[1]['innerHTML'], 'Changed text gets no guessed marker.' );
+	}
+
+	public function test_custom_fields_edited_on_the_live_page_are_kept_or_asked_about(): void {
+		$base = array(
+			'price'    => 'a',
+			'seo_desc' => 'b',
+			'old_key'  => 'c',
+			'both'     => 'd',
+			'same'     => 'e',
+		);
+		// After the copy was made: the live page changed seo_desc, added new_key,
+		// dropped old_key, and both sides changed "both". The copy changed price.
+		$live = array(
+			'price'    => 'a',
+			'seo_desc' => 'B',
+			'new_key'  => 'n',
+			'both'     => 'live',
+			'same'     => 'E',
+		);
+		$copy = array(
+			'price'    => 'A',
+			'seo_desc' => 'b',
+			'old_key'  => 'c',
+			'both'     => 'copy',
+			'same'     => 'E',
+		);
+
+		$plan = Changes::meta_plan( $base, $live, $copy );
+
+		$this->assertSame( array( 'seo_desc', 'new_key', 'old_key' ), $plan['keep'], 'Only the live page touched these.' );
+		$this->assertSame( array( 'both' ), $plan['conflicts'] );
+	}
+
+	public function test_a_copy_made_before_custom_fields_were_recorded_merges_as_before(): void {
+		$plan = Changes::meta_plan( null, array( 'a' => 'x' ), array( 'a' => 'y' ) );
+		$this->assertSame( array(), $plan['keep'] );
+		$this->assertSame( array(), $plan['conflicts'] );
+	}
+
+	public function test_stored_content_is_written_back_without_kses_and_kses_comes_back(): void {
+		$calls = array();
+		Functions\when( 'has_filter' )->justReturn( 10 );
+		Functions\when( 'kses_remove_filters' )->alias( static function () use ( &$calls ) {
+			$calls[] = 'off';
+		} );
+		Functions\when( 'kses_init_filters' )->alias( static function () use ( &$calls ) {
+			$calls[] = 'on';
+		} );
+		Functions\when( 'wp_update_post' )->alias( static function ( $postarr ) use ( &$calls ) {
+			$calls[] = 'write ' . $postarr['post_content'];
+			return (int) $postarr['ID'];
+		} );
+
+		$this->assertSame( 42, Changes::write_stored( array( 'ID' => 42, 'post_content' => '<iframe src="x"></iframe>' ) ) );
+		$this->assertSame( array( 'off', 'write <iframe src="x"></iframe>', 'on' ), $calls );
+
+		// A site where kses is not on for this user is left alone.
+		$calls = array();
+		Functions\when( 'has_filter' )->justReturn( false );
+		Changes::write_stored( array( 'ID' => 42, 'post_content' => 'x' ) );
+		$this->assertSame( array( 'write x' ), $calls );
+	}
+
 	public function test_content_with_no_old_notes_is_published_as_is(): void {
 		$incoming = (string) wp_json_encode( array( $this->block( 'New', 12 ) ) );
 		$this->assertSame( $incoming, Changes::carry_notes( (string) wp_json_encode( array( $this->block( 'Old' ) ) ), $incoming ) );

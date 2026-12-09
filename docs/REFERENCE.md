@@ -12,7 +12,9 @@ Each link has:
 - an optional password, stored with `wp_hash_password()`
 - whether the reviewer may leave notes, and whether they see notes other reviewers left
 
-Five wrong codes or passwords lock the visitor's IP address out for 15 minutes. A wrong try never lengthens a code's life, and five wrong tries drop the codes, so the reviewer asks for a new one. The link as a whole only locks after ten times that many failures from all visitors together (`axle_review_link_fail_ceiling`), so a forwarded link cannot lock the real reviewer out. When one visitor reaches the limit, the person who made the link gets an email (at most one an hour) with the address of the Review links view, where they can Revoke the link or Ask again. At most five codes are sent per link in 15 minutes.
+Five wrong codes or passwords lock the visitor out of that link for 15 minutes (`axle_review_lockout_duration`). The visitor is their IP address together with the link, so reviewers who share an office or CDN address are not locked out of other links. A wrong try never lengthens a code's life, and wrong tries never drop the codes: someone guessing with a forwarded link locks only themselves out, and the codes in the reviewer's inbox keep working. The link as a whole only locks after ten times that many failures from all visitors together (`axle_review_link_fail_ceiling`). When one visitor reaches the limit, the person who made the link gets an email (at most one an hour) with the address of the Review links view, where they can Revoke the link or Ask again. One visitor can ask for five codes per link in 15 minutes (`axle_review_code_send_limit`), and a link sends at most twenty in that time from everyone together (`axle_review_link_send_ceiling`).
+
+The visitor's address is the one that connected. Behind a CDN or load balancer that does not rewrite it, list the proxy with `axle_review_trusted_proxies` (addresses or CIDR ranges): the address then comes from `X-Forwarded-For`, read from the right and skipping trusted proxies. A visitor who sends that header straight to the site cannot pick an address. `axle_review_client_ip` changes the result, for a proxy that uses another header.
 
 A link stops working when it expires, reaches its view limit (open sessions keep working), is revoked, when its post is published, made private or trashed (`axle_review_kill_link_on_status`), when the post is deleted (its links and their activity are deleted too), or when the user who made it is deleted. **Pause all links** on the Review links view of Dashboard > Notes turns every link off until it is resumed; on multisite a network admin can pause every site from Network Admin > Settings > Review Links.
 
@@ -87,16 +89,16 @@ A published post has no review links: they stop when it is published. To review 
 
 Review links, Notes, approvals and the publish gate work on the copy as on any draft. A reviewer who opens a link to the copy sees a bar such as "3 changes from the live page", with the same Next change and Show previous text as for a return visit. The baseline is the live post (after **Ask again**, it is the reviewer's answer). The posts list marks both posts "Change in review".
 
-A copy cannot be published directly: a save that sets `publish` or `future` stays a draft, and REST returns `axle_review_change_use_merge`, HTTP 409. **Publish the change** (editor panel, `POST /changes/publish`, `wp axle-review change publish <copy>`, the `publish-change` ability) does this, after the gate, when the copy has its approvals and no open notes:
+A copy cannot be published directly: a save that sets `publish` or `future` stays a draft, and REST returns `axle_review_change_use_merge`, HTTP 409. **Publish the change** (editor panel, `POST /changes/publish`, `wp axle-review change publish <copy>`) does this, after the gate, when the copy has its approvals and no open notes:
 
 1. A core revision of the live post is saved, and its title, content, excerpt and meta are stored as the Undo record.
 2. The live post gets the copy's title, content and excerpt. It keeps its ID, URL, slug, date, author, status, comments and terms. Notes that were on unchanged blocks of the live post stay on those blocks.
-3. Post meta moves from the copy to the live post, key by key: keys the copy lacks are removed, so the live post ends up like the copy. The featured image is meta, so it moves too. Keys such as `_edit_lock`, `_wp_old_slug`, `_oembed_*` and `_axr_*` stay out (`axle_review_change_skip_meta`).
-4. The copy's Notes (threads, replies, resolved ones) move to the live post.
+3. Post meta moves from the copy to the live post, key by key: keys the copy lacks are removed, so the live post ends up like the copy. The featured image is meta, so it moves too. A custom field changed, added or removed on the live page after the copy was made, and left alone in the copy, keeps its live value; a field both changed counts as a live edit (below). Keys such as `_edit_lock`, `_wp_old_slug`, `_oembed_*` and `_axr_*` stay out (`axle_review_change_skip_meta`).
+4. The copy's Notes (threads, replies, resolved ones, and their reactions on WordPress 7.2) move to the live post. Notes on selected text of the live post keep their marker where the block is unchanged; a copy starts without the live post's markers.
 5. A resolved note on the live post records who published the change and how many reviewers approved it (not their names).
 6. The copy and its review links are deleted.
 
-If the live post was edited after the copy was made, publishing asks first (`axle_review_live_changed`, HTTP 409). Repeat with `overwrite` (the editor shows a confirm step) and those edits are replaced; they stay in the Undo. Only one merge runs at a time for a post.
+If the live post was edited after the copy was made, or a custom field changed on both sides, publishing asks first (`axle_review_live_changed`, HTTP 409). Repeat with `overwrite` (the editor shows a confirm step) and those edits are replaced; they stay in the Undo. Only one merge runs at a time for a post.
 
 **Undo that change** (editor panel on the live post, `POST /changes/undo`, `wp axle-review change undo <post>`) puts back the title, content, excerpt and meta from before the merge. Notes stay where they are. If the post was edited since the merge, Undo asks first (`axle_review_undo_edited`). **Discard this copy** deletes the copy without touching the live post.
 
@@ -149,7 +151,12 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | --- | --- |
 | `axle_review_capability` | `( string $capability, int $post_id )`. Who may create and revoke links for a post, checked as a meta capability. Default `edit_post`. An empty value keeps the default |
 | `axle_review_codes_kept` | `( int $count )`. How many of the latest email codes work at once. Default 2, 1 to 5 |
-| `axle_review_link_fail_ceiling` | `( int $ceiling )`. Wrong codes or passwords from all visitors together that lock a link for 15 minutes. Default ten times `axle_review_code_max_tries`, 5 to 500 |
+| `axle_review_link_fail_ceiling` | `( int $ceiling )`. Wrong codes or passwords from all visitors together that lock a link for the lockout time. Default ten times `axle_review_code_max_tries`, 5 to 500 |
+| `axle_review_lockout_duration` | `( int $seconds )`. How long a lockout and the code send limit last. Default 15 minutes, 1 minute to 1 day |
+| `axle_review_code_send_limit` | `( int $limit )`. Email codes one visitor may ask for on one link within the lockout time. Default 5, 1 to 20 |
+| `axle_review_link_send_ceiling` | `( int $ceiling )`. Email codes a link sends within the lockout time, from everyone together. Default four times the send limit, 1 to 100 |
+| `axle_review_trusted_proxies` | `( string[] $proxies )`. Addresses or CIDR ranges of the CDN or load balancer in front of the site, whose `X-Forwarded-For` is believed. Default none |
+| `axle_review_client_ip` | `( string $ip, string $remote )`. The visitor's address for the limits and, anonymised, the activity log |
 | `axle_review_gate_page` | `( array $args, string $state )`. What the code, password and refused-link page shows, before `guest_page()` prints it |
 | `axle_review_change_source_statuses` | `( string[] $statuses )`. Statuses that can be changed through a working copy. Default `publish` |
 | `axle_review_change_copy_args` | `( array $args, WP_Post $post )`. The fields of a new working copy before `wp_insert_post()` |
@@ -166,7 +173,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_default_max_views` | `( int $views )`. Default 0 (unlimited), from the setting |
 | `axle_review_code_length` | `( int $digits )`. Default 6, 4 to 10 |
 | `axle_review_code_ttl` | `( int $seconds )`. Default 600, 60 to 3600 |
-| `axle_review_code_max_tries` | `( int $tries )`. Wrong codes or passwords before a 15-minute lockout. Default 5, 1 to 20 |
+| `axle_review_code_max_tries` | `( int $tries )`. Wrong codes or passwords from one visitor before a lockout. Default 5, 1 to 20 |
 | `axle_review_session_ttl` | `( int $seconds )`. Default 12 hours, 5 minutes to 30 days. The link's expiry still ends it |
 | `axle_review_note_max_length` | `( int $characters )`. Default 2000, 1 to 20000 |
 | `axle_review_notes_per_link_per_hour` | `( int $limit )`. Default 30, 1 to 1000 |
@@ -190,6 +197,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_inbox_views` | `( array $views )`. Key => label. Unknown keys are ignored; remove a key to hide a view |
 | `axle_review_inbox_per_page` | `( int $per_page )`. Default 20, 1 to 100 |
 | `axle_review_notify_recipients` | `( int[] $user_ids, string $event, array $context )`. `guest_note` or `reply`. Each user's preference still applies |
+| `axle_review_digest_batch_size` | `( int $size )`. Users read at a time by a digest run; every user who chose a digest gets it. Default 500, 1 to 5000 |
 | `axle_review_digest_schedule` | `( int $hour )`. Site-time hour of the daily digest. Default 8, 0 to 23. Read when the event is scheduled |
 | `axle_review_email_subject` | `( string $subject, string $event, array $context )`. `code`, `link`, `guest_note`, `reply`, `digest`. Empty keeps the default |
 | `axle_review_email_message` | `( string $message, string $event, array $context )`. Plain text body. Empty keeps the default |
@@ -309,12 +317,12 @@ wp axle-review link pause
 wp axle-review link resume
 wp axle-review notes list [--status=unresolved|resolved|all] [--post=<id>] [--mentions=<user>] [--guests] [--format=<format>]
 wp axle-review notes show <id> [--format=json|yaml]
-wp axle-review notes add <post> --text=<text> [--block=<path>] [--match=<text>] [--reply-to=<id>] --user=<user>
+wp axle-review notes add <post> --text=<text> [--block=<path>] [--match=<text>] [--reply-to=<id>] [--mentions=<ids>] --user=<user>
 wp axle-review notes resolve <id>... --user=<user>
 wp axle-review notes reopen <id>... --user=<user>
 wp axle-review notes reattach <post>
 wp axle-review gate check <post> [--format=<format>]   # exits 1 when the gate would hold the post back
-wp axle-review digest send [--user=<user>] [--frequency=hourly|daily]
+wp axle-review digest send [--to=<user>] [--frequency=hourly|daily]
 wp axle-review prune
 ```
 

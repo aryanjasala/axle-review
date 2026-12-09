@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Block hashes cover the block name, its attributes and its own HTML, but not
  * the Notes attached to it: attaching a reviewer's note rewrites
- * metadata.noteId, and that is not an edit.
+ * metadata.noteId, and a note on selected text (WordPress 7.1+) also wraps the
+ * text in a <mark class="wp-note"> marker. Neither is an edit.
  *
  * Comparing two snapshots matches blocks by hash, so moving a block is not a
  * change, and one block inserted at the top does not mark everything below it.
@@ -166,8 +167,69 @@ final class Fingerprint {
 			}
 		}
 		unset( $attrs['axleRvPath'], $attrs['axleRvHash'] );
+		$html = self::without_note_markers( trim( (string) ( $block['innerHTML'] ?? '' ) ) );
 
-		return substr( md5( (string) ( $block['blockName'] ?? '' ) . '|' . wp_json_encode( $attrs ) . '|' . trim( (string) ( $block['innerHTML'] ?? '' ) ) ), 0, 12 );
+		return substr( md5( (string) ( $block['blockName'] ?? '' ) . '|' . wp_json_encode( $attrs ) . '|' . $html ), 0, 12 );
+	}
+
+	/**
+	 * Block HTML without the markers of notes on selected text: each
+	 * <mark class="wp-note"> and its own closer go, the text they wrap stays.
+	 * Other <mark> tags, such as a highlight colour, stay as they are.
+	 *
+	 * @param string $html Block HTML.
+	 * @return string
+	 */
+	public static function without_note_markers( string $html ): string {
+		if ( false === strpos( $html, 'wp-note' ) ) {
+			return $html;
+		}
+
+		// Core's own (7.1+) reads tags with the HTML API.
+		if ( function_exists( 'wp_strip_inline_note_markers' ) ) {
+			return (string) wp_strip_inline_note_markers( $html );
+		}
+
+		$parts = preg_split( '#(<mark\b[^>]*>|</mark\s*>)#i', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( ! is_array( $parts ) ) {
+			return $html;
+		}
+
+		// A stack pairs each opener with its own closer, so a highlight around a note keeps its tags.
+		$out   = '';
+		$stack = array();
+		foreach ( $parts as $index => $part ) {
+			if ( 1 === $index % 2 ) {
+				if ( '</' === substr( $part, 0, 2 ) ) {
+					$is_note = array_pop( $stack );
+				} else {
+					$is_note = self::is_note_marker( $part );
+					$stack[] = $is_note;
+				}
+				if ( true === $is_note ) {
+					continue;
+				}
+			}
+			$out .= $part;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Whether an opening <mark> tag has the wp-note class, as a whole class name.
+	 *
+	 * @param string $tag Opening tag.
+	 * @return bool
+	 */
+	private static function is_note_marker( string $tag ): bool {
+		if ( ! preg_match( '#\sclass\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))#i', $tag, $found ) ) {
+			return false;
+		}
+
+		$classes = preg_split( '#\s+#', trim( $found[1] . ( $found[2] ?? '' ) . ( $found[3] ?? '' ) ) );
+
+		return is_array( $classes ) && in_array( 'wp-note', $classes, true );
 	}
 
 	/**

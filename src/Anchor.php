@@ -274,6 +274,43 @@ final class Anchor {
 	}
 
 	/**
+	 * Changes the block at a path.
+	 *
+	 * @param array    $blocks Parsed blocks.
+	 * @param string   $path   Path such as "2.0".
+	 * @param callable $change Gets the block, returns the new block.
+	 * @return array|null The blocks, or null when no block has that path.
+	 */
+	public static function update_at( array $blocks, string $path, callable $change ): ?array {
+		$parts = array_map( 'intval', explode( '.', $path ) );
+		$want  = (int) array_shift( $parts );
+		$index = 0;
+
+		foreach ( $blocks as $key => $block ) {
+			if ( ! is_array( $block ) || empty( $block['blockName'] ) ) {
+				continue;
+			}
+			if ( $index++ !== $want ) {
+				continue;
+			}
+
+			if ( $parts ) {
+				$inner = self::update_at( (array) ( $block['innerBlocks'] ?? array() ), implode( '.', $parts ), $change );
+				if ( null === $inner ) {
+					return null;
+				}
+				$blocks[ $key ]['innerBlocks'] = $inner;
+				return $blocks;
+			}
+
+			$blocks[ $key ] = (array) $change( $block );
+			return $blocks;
+		}
+
+		return null;
+	}
+
+	/**
 	 * Recursive part of add_note_id().
 	 *
 	 * @param array  $blocks  Blocks at this level.
