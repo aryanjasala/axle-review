@@ -177,7 +177,8 @@ final class SettingsSection implements Service {
 		foreach ( Settings::post_types() as $type ) {
 			$object = get_post_type_object( $type );
 			printf(
-				'<label class="axr-inline"><input type="checkbox" name="%1$s[gate_post_types][]" value="%2$s"%3$s> %4$s</label> ',
+				// One per line, as core lists checkboxes in Settings: core's !important label margins leave no room between inline ones.
+				'<label><input type="checkbox" name="%1$s[gate_post_types][]" value="%2$s"%3$s> %4$s</label><br>',
 				esc_attr( $name ),
 				esc_attr( $type ),
 				checked( in_array( $type, $settings['gate_post_types'], true ), true, false ),

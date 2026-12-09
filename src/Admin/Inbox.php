@@ -538,7 +538,8 @@ final class Inbox implements Service {
 			);
 		}
 
-		echo '<ul class="subsubsub">' . implode( ' |</li>', $links ) . '</li></ul><br class="clear">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		// Joined as core joins views, with a line break, so each separator keeps its space.
+		echo '<ul class="subsubsub">' . implode( " |</li>\n", $links ) . '</li></ul><br class="clear">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 	}
 
 	/**

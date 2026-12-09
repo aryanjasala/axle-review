@@ -1,7 +1,19 @@
-/* Layout that only this plugin needs. Components come from axle-ui.css. */
+/* Layout that only this plugin needs. Components come from axle-ui.css.
+   Directions are logical, so the file serves right-to-left sites too. */
 
 .axr-filter-post {
-	margin-left: 4px;
+	margin-inline-start: 4px;
+}
+
+/* Notes: the note and its inline reply get most of the width, as the comment does on core's Comments screen. */
+.axr-inbox .wp-list-table .column-note {
+	width: 36%;
+}
+
+.axr-inbox .wp-list-table .column-age,
+.axr-inbox .wp-list-table .column-replies,
+.axr-inbox .wp-list-table .column-status {
+	width: 8%;
 }
 
 .axr-note-text {
@@ -12,7 +24,6 @@
 	display: inline-block;
 	min-height: 24px;
 	padding: 4px 0;
-	color: var(--wp-admin-theme-color-darker-10);
 	line-height: 1.4;
 	cursor: pointer;
 }
@@ -27,20 +38,8 @@
 	display: none;
 }
 
-.axr-card {
-	max-width: 760px;
-}
-
-.axr-pause {
-	max-width: 760px;
-}
-
 .axr-links .axle-empty,
 .axr-inbox .axle-empty {
 	margin: 8px 0 16px;
 }
 
-/* The shared danger button text (#d63638) is 4.4:1 on core's button background before WordPress 7.0. */
-.axle-ui .button.axle-button--danger {
-	color: var(--axle-error-text);
-}

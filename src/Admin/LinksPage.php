@@ -347,14 +347,15 @@ final class LinksPage implements Service {
 
 		$filters = $this->filters();
 
+		// "Get started" first, as on every Axle screen.
+		$this->steps();
+
 		if ( $filters['post_id'] && Settings::can_share( $filters['post_id'] ) ) {
 			$this->create_form( $filters['post_id'] );
 		}
 
 		$table = new LinksTable( $this->links, $this->events, $filters );
 		$table->prepare_items();
-
-		$this->steps();
 
 		printf(
 			'<form method="get" data-axr-bulk-action="revoke" data-axr-bulk-confirm="%1$s" data-axr-bulk-label="%2$s">',
@@ -446,7 +447,9 @@ final class LinksPage implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card axr-steps"><h2 class="axle-card__title">' . esc_html__( 'Get started', 'axle-review' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card axle-card--dismissible axr-steps"><h2 class="axle-card__title">' . esc_html__( 'Get started', 'axle-review' ) . '</h2>';
+		AxleUi::dismiss_link( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_dismiss_steps' ), 'axle_review_dismiss_steps' ) );
+		echo '<ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf(
 				'<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>%3$s</li>',
@@ -455,13 +458,7 @@ final class LinksPage implements Service {
 				$step['done'] ? '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'axle-review' ) . '</span>' : sprintf( '<a class="button" href="%1$s">%2$s</a>', esc_url( $step['url'] ), esc_html( $step['label'] ) )
 			);
 		}
-		echo '</ol>';
-		printf(
-			'<p><a class="button-link" href="%1$s">%2$s</a></p>',
-			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_dismiss_steps' ), 'axle_review_dismiss_steps' ) ),
-			esc_html__( 'Hide this card', 'axle-review' )
-		);
-		echo '</section>';
+		echo '</ol></section>';
 	}
 
 	/**
