@@ -616,7 +616,7 @@ final class ReviewView implements Service {
 			return 'render' === $this->state ? true : new \WP_Error( 'axle_review_used', self::denied_message( 'used' ) );
 		}
 
-		return new \WP_Error( 'axle_review_bad_action', __( 'Something went wrong. Try again.', 'axle-review' ) );
+		return new \WP_Error( 'axle_review_bad_action', __( 'This form is out of date. Reload the page and try again.', 'axle-review' ) );
 	}
 
 	/**
@@ -822,7 +822,7 @@ final class ReviewView implements Service {
 	}
 
 	/**
-	 * The password form.
+	 * The form that asks for the link's password.
 	 *
 	 * @param string $action  Form action URL.
 	 * @param int    $link_id Link ID.

@@ -139,7 +139,7 @@ final class LinksPage implements Service {
 	}
 
 	/**
-	 * A status label.
+	 * The label for a link status: Active, Used up, Expired or Revoked.
 	 *
 	 * @param string $status Status.
 	 * @return string
@@ -718,7 +718,7 @@ final class LinksPage implements Service {
 	}
 
 	/**
-	 * Event labels.
+	 * Labels for the events in a link's activity, keyed by event type.
 	 *
 	 * @return array<string, string>
 	 */

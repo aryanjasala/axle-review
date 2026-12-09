@@ -97,7 +97,7 @@ Review pages send `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, no
 
 = What can a reviewer see? =
 
-The draft as your theme renders it, their own notes and the replies to them. Not other drafts, not your editors' own notes, not other reviewers' email addresses. A review page has no admin bar, and blocks that list posts only list public ones. If the draft shows other private data through a block, such as a list of users, reviewers see that too, so check before sharing.
+The draft as your theme renders it, their own notes and the replies to them. They cannot see other drafts, your editors' own notes or other reviewers' email addresses. A review page has no admin bar, and blocks that list posts only list public ones. If the draft shows other private data through a block, such as a list of users, reviewers see that too, so check before sharing.
 
 = What if an editor deletes the block a note was on? =
 

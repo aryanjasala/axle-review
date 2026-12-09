@@ -120,7 +120,7 @@
 	/* Blocks and notes */
 
 	function noteIds( block ) {
-		const raw = block && block.attributes && block.attributes.metadata ? block.attributes.metadata.noteId : null;
+		const raw = block.attributes.metadata ? block.attributes.metadata.noteId : null;
 		return ( Array.isArray( raw ) ? raw : [ raw ] ).map( Number ).filter( ( id ) => id > 0 );
 	}
 

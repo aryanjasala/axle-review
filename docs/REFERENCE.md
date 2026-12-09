@@ -58,7 +58,7 @@ The page sends the fingerprint of what the reviewer was looking at. If the draft
 
 The answer is mirrored as a Note on the post, so it shows in Dashboard > Notes (and in the "From reviewers" view): an approval is a resolved note, a request for changes is an open note, so it also counts for the publish gate. Editors get the same instant email, digest and Slack message as for any reviewer note. The note is not on a block, and reviewers never see it in their own list.
 
-### When the post is edited later
+### Edits after an approval
 
 Every save of the post, and every change of the featured image, compares the post with each approval. An approval that no longer matches is marked outdated once (`axle_review_approval_outdated`) and shows **Edited since approval** with the list of changed blocks, in the editor panel, on Tools > Review Links and on the posts list ("1 of 3 approved, 1 edited since approval"). Put the post back and the approval is fresh again.
 
@@ -68,7 +68,7 @@ Every save of the post, and every change of the featured image, compares the pos
 
 Settings > Writing > Review > Publish gate has **Approvals needed** (0 asks for none) and **Approvals of an older version of the post do not count** (on by default). The gate looks at the post as it will be after the save, so an approval does not cover an edit made in the same click that publishes. A revoked link's approval never counts. Too few approvals returns the error `axle_review_approvals_missing`, HTTP 409. Users with the override capability can publish anyway with a reason, which is logged as a resolved note on the post. Nothing changes while the gate is off.
 
-## What changed since your last visit
+## Changes since the last visit
 
 Each link keeps two snapshots of the post: the one from the reviewer's last finished visit, which is the baseline for this visit, and the one from the latest page load. A new session promotes the latest load to baseline, so reloading the page keeps the highlights and the next visit starts fresh. After **Ask again**, the baseline is the reviewer's answer.
 
