@@ -100,10 +100,17 @@ test.describe( 'Load errors in the editor', () => {
 
 		await openEditor( page, postId );
 		await openSharePanel( page );
-		await page.locator( '.axle-rv-link' ).getByRole( 'button', { name: 'Activity' } ).click();
 		const link = page.locator( '.axle-rv-link' );
+		const activity = link.getByRole( 'button', { name: 'Activity' } );
+		await activity.click();
 		await expect( link.getByText( ACTIVITY_FAILED ) ).toBeVisible();
 		await expect( link ).not.toContainText( 'Nobody has opened this link yet.' );
+
+		// A site can word the notice its own way.
+		await page.evaluate( () => window.wp.hooks.addFilter( 'axleReview.loadErrorMessage', 'axr-e2e', ( message, part ) => ( 'activity' === part ? 'Activity is down. Ask the site team.' : message ) ) );
+		await activity.click();
+		await activity.click();
+		await expect( link.getByText( 'Activity is down. Ask the site team.' ) ).toBeVisible();
 	} );
 
 	test( 'a refresh that fails keeps the last links and review state on screen, with no error', async ( { page } ) => {
