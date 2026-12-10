@@ -10,6 +10,9 @@
  * Actions: axleReview.noteSubmitted ( note, element ) after a note was saved,
  * axleReview.decisionSubmitted ( decision ) after the reviewer approved or asked for changes.
  * Filter: axleReview.changesBar ( changes ) to change what the "changed since your visit" bar lists.
+ *
+ * @param {Object} config window.axleReviewGuest, from ReviewView.php.
+ * @param {Object} hooks  wp.hooks, when WordPress loaded it.
  */
 ( function ( config, hooks ) {
 	'use strict';
@@ -48,7 +51,7 @@
 	function storedName() {
 		try {
 			return window.sessionStorage.getItem( NAME_KEY ) || config.reviewer || '';
-		} catch ( error ) {
+		} catch {
 			return config.reviewer || '';
 		}
 	}
@@ -56,7 +59,7 @@
 	function storeName( name ) {
 		try {
 			window.sessionStorage.setItem( NAME_KEY, name );
-		} catch ( error ) {
+		} catch {
 			// Private mode: the name is asked again next time.
 		}
 	}
@@ -76,7 +79,7 @@
 		let found = [];
 		try {
 			found = Array.from( document.querySelectorAll( blockSelector() ) );
-		} catch ( error ) {
+		} catch {
 			found = Array.from( document.querySelectorAll( '[data-axle-rv-block]' ) );
 		}
 		return found.filter( ( element ) => element.hasAttribute( 'data-axle-rv-block' ) );
@@ -125,7 +128,14 @@
 		return node;
 	}
 
-	/** A button that only shows an icon, named for assistive technology. */
+	/**
+	 * A button that only shows an icon, named for assistive technology.
+	 *
+	 * @param {string} label    Accessible name, also the tooltip.
+	 * @param {string} iconName Icon from icon().
+	 * @param {string} kind     Extra class names.
+	 * @return {HTMLElement} The button.
+	 */
 	function iconButton( label, iconName, kind = '' ) {
 		return el( 'button', { type: 'button', class: ( 'axle-rv-button axle-rv-button--icon axle-rv-button--tertiary ' + kind ).trim(), 'aria-label': label, title: label }, [ icon( iconName ) ] );
 	}
@@ -337,7 +347,12 @@
 		}
 	} );
 
-	/** Tab stays inside an open modal dialog. */
+	/**
+	 * Tab stays inside an open modal dialog.
+	 *
+	 * @param {HTMLElement}   container The dialog.
+	 * @param {KeyboardEvent} event     The Tab key press.
+	 */
 	function keepFocusIn( container, event ) {
 		const stops = Array.from( container.querySelectorAll( 'button, input, textarea, [href], [tabindex]:not([tabindex="-1"])' ) ).filter(
 			( node ) => ! node.disabled && '-1' !== node.getAttribute( 'tabindex' ) && node.offsetParent
@@ -363,7 +378,7 @@
 		const fields = applyFilters( 'axleReview.popoverFields', [ 'name', 'note' ], config );
 		const list = Array.isArray( fields ) ? fields : [ 'name', 'note' ];
 		// The note is always there, and a locked link already knows the email.
-		return [ 'name', 'email', 'note' ].filter( ( field ) => 'note' === field || ( list.includes( field ) && ! ( 'email' === field && config.locked ) ) );
+		return [ 'name', 'email', 'note' ].filter( ( key ) => 'note' === key || ( list.includes( key ) && ! ( 'email' === key && config.locked ) ) );
 	}
 
 	function field( id, label, control ) {
@@ -535,7 +550,12 @@
 		}
 	}
 
-	/** "2 hours ago", in the page's language. */
+	/**
+	 * "2 hours ago", in the page's language.
+	 *
+	 * @param {string} date A date from the server, in UTC when it has no offset.
+	 * @return {HTMLElement|null} A time element, or null for a date that does not parse.
+	 */
 	function ago( date ) {
 		const then = Date.parse( /[zZ]$|[+-]\d\d:?\d\d$/.test( date ) ? date : date + 'Z' );
 		if ( Number.isNaN( then ) ) {
@@ -554,13 +574,18 @@
 				[ 'minute', 60 ],
 			].find( ( [ , size ] ) => Math.abs( seconds ) >= size );
 			text = unit ? format.format( Math.round( seconds / unit[ 1 ] ), unit[ 0 ] ) : format.format( 0, 'second' );
-		} catch ( error ) {
+		} catch {
 			text = new Date( then ).toLocaleDateString();
 		}
 		return el( 'time', { class: 'axle-rv-note__time', datetime: new Date( then ).toISOString(), title: new Date( then ).toLocaleString(), text } );
 	}
 
-	/** A round badge with the author's initial; the ring colour follows the name. */
+	/**
+	 * A round badge with the author's initial; the ring colour follows the name.
+	 *
+	 * @param {string} author Name of the note's author.
+	 * @return {HTMLElement} The badge.
+	 */
 	function avatar( author ) {
 		const name = String( author || '' ).trim();
 		let sum = 0;
@@ -795,7 +820,7 @@
 		};
 		( changes.changed || [] ).forEach( ( entry ) => place( entry, 'changed' ) );
 		( changes.added || [] ).forEach( ( entry ) => place( entry, 'new' ) );
-		targets.sort( ( a, b ) => ( a.node.compareDocumentPosition( b.node ) & 4 ? -1 : 1 ) );
+		targets.sort( ( a, b ) => ( a.node.compareDocumentPosition( b.node ) & 4 ? -1 : 1 ) ); // eslint-disable-line no-bitwise -- compareDocumentPosition returns a bit mask; 4 means b comes after a.
 
 		let at = -1;
 		const live = el( 'p', { class: 'axle-rv-sr', role: 'status' } );

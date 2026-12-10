@@ -12,6 +12,9 @@
  *  - action axleReview.linkCreated ( result ) after a link was created.
  *  - action axleReview.noteAttachedInEditor ( { id, clientId } ).
  *  - action axleReview.askedAgain ( result ) after a reviewer was asked to look again.
+ *
+ * @param {Object} wp     The WordPress script globals.
+ * @param {Object} config window.axleReviewEditor, from EditorAssets.php.
  */
 ( function ( wp, config ) {
 	'use strict';
@@ -79,7 +82,7 @@
 		const unit = UNITS.find( ( entry ) => Math.abs( seconds ) >= entry[ 1 ] ) || UNITS[ UNITS.length - 1 ];
 		try {
 			return new Intl.RelativeTimeFormat( document.documentElement.lang || undefined, { numeric: 'auto' } ).format( Math.round( seconds / unit[ 1 ] ), unit[ 0 ] );
-		} catch ( error ) {
+		} catch {
 			return new Date( iso ).toLocaleString();
 		}
 	}
@@ -95,6 +98,8 @@
 	/**
 	 * The step before anything that revokes or overwrites: a core modal that says what will change and
 	 * whether it can be undone, in place of a browser dialog.
+	 *
+	 * @param {Object} props Title, message and button label, and what Confirm and Cancel do.
 	 */
 	function Confirm( { title, message, label, onConfirm, onCancel } ) {
 		return el(
@@ -163,6 +168,8 @@
 	 * Puts reviewers' notes on their blocks in the open editor. The server has
 	 * already written them to post_content; without this, saving the editor's
 	 * older copy of the content would drop them.
+	 *
+	 * @param {boolean} force Check even when the watcher is turned off.
 	 */
 	function attachPending( force ) {
 		if ( false === window.axleReviewEditor.watch && true !== force ) {
@@ -275,6 +282,8 @@
 	/**
 	 * "Create a review link": a button that opens a modal with the two things everyone sets (Label, Expires)
 	 * and the rest under "More options".
+	 *
+	 * @param {Object} props The post, the link defaults and expiry choices from the server, and what to do with a new link.
 	 */
 	function CreateForm( { postId, defaults, expiry, onCreated } ) {
 		const choices = expiryChoices( expiry );
@@ -416,7 +425,10 @@
 
 	function Decision( { item, onAsk } ) {
 		const tone = 'approved' === item.decision && ! item.edited ? 'good' : 'warning';
-		const edited = item.edited ? ( 'approved' === item.decision ? __( 'Edited since approval', 'axle-review' ) : __( 'Edited since', 'axle-review' ) ) : '';
+		let edited = '';
+		if ( item.edited ) {
+			edited = 'approved' === item.decision ? __( 'Edited since approval', 'axle-review' ) : __( 'Edited since', 'axle-review' );
+		}
 
 		return el(
 			'li',
@@ -501,8 +513,10 @@
 	 * The "change to a live page" part of the panel. On a published post: ask for review of a change,
 	 * or follow the open one, or undo the last published change. On a working copy: what it is, whether
 	 * the gate holds it back, and Publish the change.
+	 *
+	 * @param {Object} props The post, and whether the editor is saving it.
 	 */
-	function ChangesPanel( { postId, status, saving } ) {
+	function ChangesPanel( { postId, saving } ) {
 		const [ state, setState ] = useState( null );
 		const [ gate, setGate ] = useState( null );
 		const [ error, setError ] = useState( '' );
@@ -760,7 +774,7 @@
 			body = el(
 				Fragment,
 				null,
-				'trash' !== status && el( ChangesPanel, { postId, status, saving } ),
+				'trash' !== status && el( ChangesPanel, { postId, saving } ),
 				el( 'p', { className: 'axle-rv-muted' }, __( 'Review links stop working once a post is published, private or in the trash.', 'axle-review' ) )
 			);
 		} else if ( error ) {
@@ -786,7 +800,7 @@
 				Fragment,
 				null,
 				data.paused && el( Notice, { status: 'warning', isDismissible: false }, __( 'Review links are paused on this site. Nobody can open them right now.', 'axle-review' ) ),
-				el( ChangesPanel, { postId, status, saving } ),
+				el( ChangesPanel, { postId, saving } ),
 				el( ReviewState, {
 					postId,
 					refreshKey: stateKey,
@@ -902,10 +916,15 @@
 				} );
 		};
 
+		let summary = data.message;
+		if ( data.override ) {
+			summary = data.notes.length ? __( 'You chose to publish with open notes.', 'axle-review' ) : __( 'You chose to publish without enough approvals.', 'axle-review' );
+		}
+
 		return el(
 			PluginPrePublishPanel,
 			{ title: data.notes.length ? __( 'Open notes', 'axle-review' ) : __( 'Approvals', 'axle-review' ), initialOpen: true, className: 'axle-rv-gate-panel' },
-			el( Notice, { status: data.override ? 'info' : 'warning', isDismissible: false }, data.override ? ( data.notes.length ? __( 'You chose to publish with open notes.', 'axle-review' ) : __( 'You chose to publish without enough approvals.', 'axle-review' ) ) : data.message ),
+			el( Notice, { status: data.override ? 'info' : 'warning', isDismissible: false }, summary ),
 			el(
 				'ul',
 				{ className: 'axle-rv-gate-notes' },
