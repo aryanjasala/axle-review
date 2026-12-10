@@ -137,7 +137,12 @@
 		}
 		const top = form.elements.action;
 		const bottom = form.elements.action2;
-		const chosen = top && '-1' !== top.value ? top.value : bottom ? bottom.value : '';
+		let chosen = '';
+		if ( top && '-1' !== top.value ) {
+			chosen = top.value;
+		} else if ( bottom ) {
+			chosen = bottom.value;
+		}
 		if ( chosen !== action ) {
 			return;
 		}
