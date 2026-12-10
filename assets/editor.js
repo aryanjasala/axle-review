@@ -9,6 +9,8 @@
  *
  * Hooks (wp.hooks, namespace axleReview), read when used:
  *  - filter axleReview.expiryChoices ( choices ): [ { value: seconds, label } ].
+ *  - filter axleReview.loadErrorMessage ( message, part ): the notice when part of the panel
+ *    could not be loaded; part is links, changes, state or activity.
  *  - action axleReview.linkCreated ( result ) after a link was created.
  *  - action axleReview.noteAttachedInEditor ( { id, clientId } ).
  *  - action axleReview.askedAgain ( result ) after a reviewer was asked to look again.
@@ -24,7 +26,7 @@
 	}
 
 	const el = wp.element.createElement;
-	const { Fragment, useState, useEffect, useCallback } = wp.element;
+	const { Fragment, useState, useEffect, useCallback, useRef } = wp.element;
 	const { __, _n, sprintf } = wp.i18n;
 	const { registerPlugin } = wp.plugins;
 	const { PanelRow, Button, TextControl, SelectControl, ToggleControl, TextareaControl, Notice, Spinner, Modal } = wp.components;
@@ -58,6 +60,12 @@
 	const DECISION = {
 		approved: __( 'Approved', 'axle-review' ),
 		changes_requested: __( 'Changes requested', 'axle-review' ),
+	};
+	const LOAD_ERRORS = {
+		links: __( 'The review links could not be loaded. Reload the editor to try again.', 'axle-review' ),
+		changes: __( 'Live page changes could not be loaded. Reload the editor to try again.', 'axle-review' ),
+		state: __( 'The review state could not be loaded. Reload the editor to try again.', 'axle-review' ),
+		activity: __( 'The activity could not be loaded. Reload the editor to try again.', 'axle-review' ),
 	};
 
 	const UNITS = [
@@ -113,6 +121,18 @@
 				el( Button, { variant: 'primary', isDestructive: true, onClick: onConfirm }, label )
 			)
 		);
+	}
+
+	/**
+	 * The notice for a part of the panel that could not be loaded. Only a first load says so:
+	 * when a refresh fails, the panel keeps what it shows.
+	 *
+	 * @param {string} part links, changes, state or activity.
+	 * @return {string} Message.
+	 */
+	function loadError( part ) {
+		const message = applyFilters( 'axleReview.loadErrorMessage', LOAD_ERRORS[ part ], part );
+		return 'string' === typeof message && message.trim() ? message : LOAD_ERRORS[ part ];
 	}
 
 	function notify( message, status ) {
@@ -214,6 +234,7 @@
 					}
 				}
 			} )
+			// A background check: the next one tries again.
 			.catch( () => {} );
 	}
 
@@ -227,12 +248,16 @@
 
 	function Activity( { link } ) {
 		const [ events, setEvents ] = useState( null );
+		const [ error, setError ] = useState( '' );
 		useEffect( () => {
 			apiFetch( { path: '/axle-review/v1/links/' + link.id + '/activity' } )
 				.then( setEvents )
-				.catch( () => setEvents( [] ) );
+				.catch( () => setError( loadError( 'activity' ) ) );
 		}, [ link.id ] );
 
+		if ( error ) {
+			return el( Notice, { status: 'error', isDismissible: false }, error );
+		}
 		if ( null === events ) {
 			return el( Spinner );
 		}
@@ -454,14 +479,21 @@
 		const [ error, setError ] = useState( '' );
 		const [ asking, setAsking ] = useState( null );
 		const [ busy, setBusy ] = useState( false );
+		const loaded = useRef( false );
 
 		const load = useCallback( () => {
 			apiFetch( { path: addQueryArgs( '/axle-review/v1/review', { post: postId } ) } )
 				.then( ( data ) => {
+					loaded.current = true;
 					setError( '' );
 					setState( data );
 				} )
-				.catch( ( problem ) => setError( problem.message || __( 'The review state could not be loaded. Reload the editor to try again.', 'axle-review' ) ) );
+				// Read again after each save: if that fails, the last state stays.
+				.catch( () => {
+					if ( ! loaded.current ) {
+						setError( loadError( 'state' ) );
+					}
+				} );
 		}, [ postId ] );
 		useEffect( load, [ load, refreshKey ] );
 
@@ -523,27 +555,39 @@
 		const [ busy, setBusy ] = useState( '' );
 		const [ confirm, setConfirm ] = useState( null );
 		const [ reason, setReason ] = useState( '' );
+		const loaded = useRef( false );
 
 		const load = useCallback( () => {
+			// Read again after some actions: if that fails, the panel keeps what it shows.
+			const first = ! loaded.current;
+			const failed = () => {
+				if ( first ) {
+					setError( loadError( 'changes' ) );
+				}
+			};
 			apiFetch( { path: addQueryArgs( '/axle-review/v1/changes', { post: postId } ) } )
 				.then( ( data ) => {
+					loaded.current = true;
 					setState( data );
 					if ( 'copy' === data.role ) {
-						apiFetch( { path: addQueryArgs( '/axle-review/v1/gate', { post: postId } ) } ).then( setGate ).catch( () => setGate( null ) );
+						apiFetch( { path: addQueryArgs( '/axle-review/v1/gate', { post: postId } ) } ).then( setGate ).catch( failed );
 					}
 				} )
-				.catch( () => setState( { role: 'none' } ) );
+				.catch( failed );
 		}, [ postId ] );
 		useEffect( load, [ load ] );
 
-		// The gate's answer can change after every save.
+		// The gate's answer can change after every save. If reading it again fails, the last answer stays.
 		useEffect( () => {
 			if ( ! saving && state && 'copy' === state.role ) {
 				apiFetch( { path: addQueryArgs( '/axle-review/v1/gate', { post: postId } ) } ).then( setGate ).catch( () => {} );
 			}
 		}, [ saving ] ); // eslint-disable-line react-hooks/exhaustive-deps
 
-		if ( ! state || 'none' === state.role ) {
+		if ( ! state ) {
+			return error ? el( 'div', { className: 'axle-rv-change' }, el( Notice, { status: 'error', isDismissible: false }, error ) ) : null;
+		}
+		if ( 'none' === state.role ) {
 			return null;
 		}
 
@@ -740,6 +784,7 @@
 		const [ error, setError ] = useState( '' );
 		const [ revoking, setRevoking ] = useState( null );
 		const [ stateKey, setStateKey ] = useState( 0 );
+		const loaded = useRef( false );
 
 		const load = useCallback( () => {
 			if ( ! postId || isNew ) {
@@ -747,11 +792,18 @@
 			}
 			apiFetch( { path: addQueryArgs( '/axle-review/v1/links', { post: postId } ) } )
 				.then( ( result ) => {
+					loaded.current = true;
 					// Only a post with a live link can get reviewer notes, so only then does the editor ask for them.
 					window.axleReviewEditor.live = ( result.links || [] ).some( ( link ) => 'active' === link.status || 'used' === link.status );
+					setError( '' );
 					setData( result );
 				} )
-				.catch( ( problem ) => setError( problem.message || __( 'The links could not be loaded. Reload the editor to try again.', 'axle-review' ) ) );
+				// Read again after each create, revoke and ask again: if that fails, the last list stays.
+				.catch( () => {
+					if ( ! loaded.current ) {
+						setError( loadError( 'links' ) );
+					}
+				} );
 		}, [ postId, isNew ] );
 
 		useEffect( load, [ load ] );
@@ -845,6 +897,7 @@
 	function ReviewByPanel() {
 		const postId = useSelect( ( store ) => store( 'core/editor' ).getCurrentPostId(), [] );
 		const [ links, setLinks ] = useState( [] );
+		const [ error, setError ] = useState( '' );
 
 		useEffect( () => {
 			if ( ! config.canShare ) {
@@ -852,8 +905,12 @@
 			}
 			apiFetch( { path: addQueryArgs( '/axle-review/v1/links', { post: postId } ) } )
 				.then( ( result ) => setLinks( ( result && result.links ) || [] ) )
-				.catch( () => setLinks( [] ) );
+				.catch( () => setError( loadError( 'links' ) ) );
 		}, [ postId ] );
+
+		if ( error ) {
+			return el( PluginPrePublishPanel, { title: __( 'Review links', 'axle-review' ), initialOpen: true, className: 'axle-rv-review-by-panel' }, el( Notice, { status: 'error', isDismissible: false }, error ) );
+		}
 
 		const waiting = links.filter( ( link ) => link.review_by_date && ! link.decision && 'revoked' !== link.status );
 		if ( ! waiting.length ) {
@@ -891,10 +948,12 @@
 		const [ message, setMessage ] = useState( '' );
 		const [ busy, setBusy ] = useState( false );
 
+		// The server holds a blocked publish back and the editor shows its reason, so a failed read
+		// stays quiet here. Read again after an override: if that fails, the panel keeps what it shows.
 		const load = useCallback( () => {
 			apiFetch( { path: addQueryArgs( '/axle-review/v1/gate', { post: postId } ) } )
 				.then( setData )
-				.catch( () => setData( null ) );
+				.catch( () => {} );
 		}, [ postId ] );
 		useEffect( load, [ load ] );
 
