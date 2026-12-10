@@ -4,7 +4,7 @@ Tags: notes, review, draft, preview, feedback
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,10 @@ Yes, per site. A network admin can pause review links on every site at once from
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
 
 == Changelog ==
+
+= 1.3.1 =
+* Fix: say when a review link could not be copied
+* Fix: tell editors when review links or changes fail to load
 
 = 1.3.0 =
 * New: a review-by date with one reminder
