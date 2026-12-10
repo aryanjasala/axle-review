@@ -11,6 +11,7 @@
  *  - filter axleReview.expiryChoices ( choices ): [ { value: seconds, label } ].
  *  - filter axleReview.loadErrorMessage ( message, part ): the notice when part of the panel
  *    could not be loaded; part is links, changes, state or activity.
+ *  - filter axleReview.copyErrorMessage ( message ): the notice when the browser refused to copy a new link.
  *  - action axleReview.linkCreated ( result ) after a link was created.
  *  - action axleReview.noteAttachedInEditor ( { id, clientId } ).
  *  - action axleReview.askedAgain ( result ) after a reviewer was asked to look again.
@@ -408,23 +409,38 @@
 
 	function NewUrl( { result, again } ) {
 		const [ copied, setCopied ] = useState( false );
+		const [ refused, setRefused ] = useState( '' );
+		const field = useRef( null );
 		const copy = () => {
 			const done = () => {
+				setRefused( '' );
 				setCopied( true );
 				notify( __( 'Link copied.', 'axle-review' ) );
 			};
-			if ( window.navigator.clipboard ) {
-				window.navigator.clipboard.writeText( result.url ).then( done, done );
+			// No permission, or no clipboard API at all: select the link so it can be copied by hand.
+			const fail = () => {
+				const fallback = __( 'The browser did not allow copying. The link is selected in the field above: copy it from there.', 'axle-review' );
+				const message = applyFilters( 'axleReview.copyErrorMessage', fallback );
+				setCopied( false );
+				setRefused( 'string' === typeof message && message.trim() ? message : fallback );
+				if ( field.current ) {
+					field.current.focus();
+					field.current.select();
+				}
+			};
+			if ( window.navigator.clipboard && window.navigator.clipboard.writeText ) {
+				window.navigator.clipboard.writeText( result.url ).then( done, fail );
 			} else {
-				done();
+				fail();
 			}
 		};
 		return el(
 			'div',
 			{ className: 'axle-rv-new-url' },
 			el( Notice, { status: 'success', isDismissible: false }, again ? __( 'The reviewer has a new link. Copy it now: it is not shown again, and the old link no longer works.', 'axle-review' ) : __( 'Link created. Copy it now: it is not shown again.', 'axle-review' ) ),
-			el( TextControl, { label: __( 'Review link', 'axle-review' ), value: result.url, readOnly: true, onChange: () => {}, onFocus: ( event ) => event.target.select(), __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
+			el( TextControl, { ref: field, label: __( 'Review link', 'axle-review' ), value: result.url, readOnly: true, onChange: () => {}, onFocus: ( event ) => event.target.select(), __nextHasNoMarginBottom: true, __next40pxDefaultSize: true } ),
 			el( Button, { variant: 'secondary', onClick: copy }, copied ? __( 'Copied', 'axle-review' ) : __( 'Copy link', 'axle-review' ) ),
+			refused && el( Notice, { status: 'error', isDismissible: false, className: 'axle-rv-new-url__refused' }, refused ),
 			result.emailed && el( 'p', null, __( 'The link was emailed.', 'axle-review' ) )
 		);
 	}

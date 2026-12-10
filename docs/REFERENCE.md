@@ -272,6 +272,7 @@ Read when used, so scripts that load later can hook in.
 | --- | --- | --- | --- |
 | `axleReview.expiryChoices` | filter | editor panel | `( { value, label }[] choices )`. Read each time the panel opens |
 | `axleReview.loadErrorMessage` | filter | editor panel | `( string message, string part )`. The notice when part of the panel could not be loaded: `links`, `changes`, `state` or `activity`. Only a first load shows one: when a refresh fails, the panel keeps what it shows |
+| `axleReview.copyErrorMessage` | filter | editor panel | `( string message )`. The notice when the browser refused to copy a new link. The link is then selected in its field |
 | `axleReview.changeRequested` | action | editor panel | `( result )` after a working copy was made |
 | `axleReview.changePublished` | action | editor panel | `( result )` after a change was published |
 | `axleReview.blockSelector` | filter | review page | `( string selector )`. Which elements count as a block in note mode. Only elements the review render marked can match |
