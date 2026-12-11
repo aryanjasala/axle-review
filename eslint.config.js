@@ -10,10 +10,6 @@ module.exports = [
 		ignores: [
 			'dist/**',
 			'**/*.min.js',
-			// Shared Axle files, the same in every Axle plugin: they change in the template, not here.
-			'assets/axle-front.js',
-			'assets/axle-ui.js',
-			'assets/axle-wall.js',
 		],
 	},
 	{
