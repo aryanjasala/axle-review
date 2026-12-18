@@ -272,4 +272,12 @@ final class FingerprintTest extends ReviewTestCase {
 		$this->fields['_wp_page_template'] = array( 'landing.php' );
 		$this->assertFalse( Fingerprint::same( $before, Fingerprint::of( $this->post() ) ) );
 	}
+
+	public function test_a_slug_wordpress_made_from_the_title_is_not_an_edit(): void {
+		$none = Fingerprint::of( $this->post( array( 'post_title' => 'Spring menu', 'post_name' => '' ) ) );
+
+		$this->assertTrue( Fingerprint::same( $none, Fingerprint::of( $this->post( array( 'post_title' => 'Spring menu', 'post_name' => 'spring-menu' ) ) ) ) );
+		$this->assertTrue( Fingerprint::same( $none, Fingerprint::of( $this->post( array( 'post_title' => 'Spring menu', 'post_name' => 'spring-menu-2' ) ) ) ) );
+		$this->assertFalse( Fingerprint::same( $none, Fingerprint::of( $this->post( array( 'post_title' => 'Spring menu', 'post_name' => 'menu' ) ) ) ) );
+	}
 }

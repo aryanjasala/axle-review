@@ -43,7 +43,7 @@ final class Fingerprint {
 		$image   = (string) (int) get_post_meta( (int) $post->ID, '_thumbnail_id', true );
 		$legacy  = hash( 'sha256', (string) wp_json_encode( array( $title, $excerpt, $image, $blocks ) ) );
 
-		$slug   = self::short( (string) $post->post_name );
+		$slug   = self::short( self::custom_slug( $post ) );
 		$sched  = self::schedule_of( $post );
 		$terms  = self::terms_of( $post );
 		$fields = self::fields_of( $post );
@@ -93,6 +93,21 @@ final class Fingerprint {
 	 */
 	public static function base_matches( string $stored, array $latest ): bool {
 		return '' !== $stored && ( hash_equals( $stored, (string) $latest['hash'] ) || hash_equals( $stored, (string) $latest['lhash'] ) );
+	}
+
+	/**
+	 * The slug of a post when someone chose it. A slug WordPress made from the
+	 * title (or the same with a number added) is empty here, so the slug
+	 * WordPress fills in on a save or at publishing is not an edit.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return string
+	 */
+	private static function custom_slug( \WP_Post $post ): string {
+		$slug = (string) $post->post_name;
+		$auto = sanitize_title( (string) $post->post_title );
+
+		return '' === $slug || 1 === preg_match( '/^' . preg_quote( $auto, '/' ) . '(-\d+)?$/', $slug ) ? '' : $slug;
 	}
 
 	/**
