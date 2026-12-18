@@ -121,9 +121,12 @@ final class LaunchCommand {
 			\WP_CLI::error( 'That launch does not exist.' );
 		}
 
-		$state = $this->launches->state( $launch );
-		\WP_CLI::log( $state['approved'] ? 'Every post is approved.' : $state['text'] );
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $state['posts'], array( 'post', 'title', 'state', 'status' ) );
+		$state  = $this->launches->state( $launch );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'table' === $format ) {
+			\WP_CLI::log( $state['approved'] ? 'Every post is approved.' : $state['text'] );
+		}
+		\WP_CLI\Utils\format_items( $format, $state['posts'], array( 'post', 'title', 'state', 'status' ) );
 	}
 
 	/**
