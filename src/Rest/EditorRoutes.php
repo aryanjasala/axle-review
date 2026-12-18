@@ -542,6 +542,9 @@ final class EditorRoutes implements Service {
 		if ( $ready['approvals'] ) {
 			$parts[] = Gate::approvals_message( $ready['approvals'], $post );
 		}
+		if ( ! empty( $ready['launch'] ) ) {
+			$parts[] = Gate::launch_message( $ready['launch'], $post );
+		}
 
 		return implode( ' ', $parts );
 	}

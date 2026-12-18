@@ -9,16 +9,19 @@ namespace AryanX\Axle\Review;
 
 use AryanX\Axle\Review\Admin\EditorAssets;
 use AryanX\Axle\Review\Admin\Inbox;
+use AryanX\Axle\Review\Admin\LaunchesPanel;
 use AryanX\Axle\Review\Admin\LinksPage;
 use AryanX\Axle\Review\Admin\NetworkPause;
 use AryanX\Axle\Review\Admin\PostColumns;
 use AryanX\Axle\Review\Admin\Profile;
 use AryanX\Axle\Review\Admin\SettingsSection;
 use AryanX\Axle\Review\Cli\Command;
+use AryanX\Axle\Review\Cli\LaunchCommand;
 use AryanX\Axle\Review\Cli\LinkCommand;
 use AryanX\Axle\Review\Cli\NotesCommand;
 use AryanX\Axle\Review\Cli\ChangeCommand;
 use AryanX\Axle\Review\Cli\ReviewCommand;
+use AryanX\Axle\Review\Frontend\LaunchView;
 use AryanX\Axle\Review\Frontend\ReviewView;
 use AryanX\Axle\Review\Health\SiteHealth;
 use AryanX\Axle\Review\Rest\ChangeRoutes;
@@ -90,6 +93,13 @@ final class Plugin {
 	private Gate $gate;
 
 	/**
+	 * Launches.
+	 *
+	 * @var Launches
+	 */
+	private Launches $launches;
+
+	/**
 	 * Alerts.
 	 *
 	 * @var Alerts
@@ -154,7 +164,8 @@ final class Plugin {
 		$this->attacher  = new Attacher();
 		$this->access    = new Access( $this->links, $this->events );
 		$this->approvals = new Approvals( $this->links, $this->notes, $this->events );
-		$this->gate      = new Gate( $this->settings, $this->notes, $this->approvals );
+		$this->launches  = new Launches( $this->links, $this->approvals );
+		$this->gate      = new Gate( $this->settings, $this->notes, $this->approvals, $this->launches );
 		$this->alerts    = new Alerts();
 		$this->changes   = new Changes( $this->gate );
 		$this->abilities = new Abilities( $this->notes, $this->gate );
@@ -216,6 +227,8 @@ final class Plugin {
 			$this->attacher,
 			$this->approvals,
 			$this->gate,
+			$this->launches,
+			new LaunchView( $this->launches ),
 			$this->changes,
 			$this->alerts,
 			$this->abilities,
@@ -230,6 +243,7 @@ final class Plugin {
 			new WentLiveRoutes(),
 			new Inbox( $this->notes, $links_page ),
 			$links_page,
+			new LaunchesPanel( $this->launches, $this->settings ),
 			new SettingsSection( $this->settings ),
 			new Profile(),
 			new PostColumns( $this->notes, $this->links ),
@@ -248,6 +262,7 @@ final class Plugin {
 			$command = new Command( $this->gate, $this->alerts, $this->events );
 			\WP_CLI::add_command( 'axle-review link', new LinkCommand( $this->settings, $this->links, $this->events, $this->approvals ) );
 			\WP_CLI::add_command( 'axle-review change', new ChangeCommand( $this->changes ) );
+			\WP_CLI::add_command( 'axle-review launch', new LaunchCommand( $this->launches ) );
 			\WP_CLI::add_command( 'axle-review review', new ReviewCommand( $this->approvals ) );
 			\WP_CLI::add_command( 'axle-review notes', new NotesCommand( $this->notes, $this->attacher, $this->abilities ) );
 			\WP_CLI::add_command( 'axle-review gate check', array( $command, 'gate_check' ) );

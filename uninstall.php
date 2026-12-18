@@ -45,7 +45,7 @@ function axle_review_uninstall_site(): void {
 		delete_metadata( 'post', 0, $axle_review_key, '', true );
 	}
 
-	foreach ( array( 'axle_review_links', 'axle_review_events' ) as $axle_review_table ) {
+	foreach ( array( 'axle_review_links', 'axle_review_events', 'axle_review_launches' ) as $axle_review_table ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removing the plugin's own table on uninstall.
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $axle_review_table ) );
 	}

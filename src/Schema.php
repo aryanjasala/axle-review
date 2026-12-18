@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const DB_VERSION        = '3';
+	public const DB_VERSION        = '4';
 	public const DB_VERSION_OPTION = 'axle_review_db_version';
 	public const PRUNE_HOOK        = 'axle_review_prune';
 	public const REMIND_HOOK       = 'axle_review_reminders';
@@ -35,6 +35,16 @@ final class Schema {
 	public static function links_table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'axle_review_links';
+	}
+
+	/**
+	 * The launches table name.
+	 *
+	 * @return string
+	 */
+	public static function launches_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'axle_review_launches';
 	}
 
 	/**
@@ -183,6 +193,22 @@ final class Schema {
 		$events  = self::events_table();
 
 		dbDelta(
+			'CREATE TABLE ' . self::launches_table() . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				name varchar(191) NOT NULL default '',
+				token_hash char(64) NOT NULL default '',
+				members longtext NULL,
+				created_by bigint(20) unsigned NOT NULL default 0,
+				created_at datetime NOT NULL default '0000-00-00 00:00:00',
+				expires_at datetime NULL,
+				revoked_at datetime NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token_hash (token_hash),
+				KEY created_by (created_by)
+			) {$charset};"
+		);
+
+		dbDelta(
 			"CREATE TABLE {$links} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				post_id bigint(20) unsigned NOT NULL default 0,
@@ -248,7 +274,7 @@ final class Schema {
 	public static function tables_exist(): bool {
 		global $wpdb;
 
-		foreach ( array( self::links_table(), self::events_table() ) as $table ) {
+		foreach ( array( self::links_table(), self::events_table(), self::launches_table() ) as $table ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Checks the plugin's own table, for Site Health.
 			if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
 				return false;
