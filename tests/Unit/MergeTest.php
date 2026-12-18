@@ -94,4 +94,16 @@ final class MergeTest extends ReviewTestCase {
 		$this->assertSame( 'Copy', Merge::scalar( 'Old', 'Live', 'Copy', 'copy' )['value'] );
 		$this->assertFalse( Merge::scalar( 'Old', 'Same', 'Same' )['conflict'] );
 	}
+
+	public function test_edits_to_neighbouring_blocks_are_decided_one_block_at_a_time(): void {
+		$result = Merge::content( 'A|B|C', 'A|B live|C live', 'A|B copy|C' );
+
+		$this->assertSame( 'block:0', $result['conflicts'][0]['id'] );
+		$this->assertCount( 1, $result['conflicts'] );
+		$this->assertSame( 'A|B copy|C live', $result['content'] );
+		$this->assertSame( 1, $result['kept'] );
+
+		$live = Merge::content( 'A|B|C', 'A|B live|C live', 'A|B copy|C', array( 'block:0' => 'live' ) );
+		$this->assertSame( 'A|B live|C live', $live['content'] );
+	}
 }

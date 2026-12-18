@@ -115,6 +115,24 @@ final class Merge {
 				if ( $copy_hashes === $base_hashes ) {
 					$kept += max( 1, count( $live_blocks ), count( $base_hashes ) );
 				}
+			} elseif ( count( $base_hashes ) === count( $live_hashes ) && count( $base_hashes ) === count( $copy_hashes ) ) {
+				// Blocks edited in place on both sides, side by side: decide each block on its own.
+				foreach ( array_keys( $base_hashes ) as $at ) {
+					if ( $live_hashes[ $at ] === $base_hashes[ $at ] || $live_hashes[ $at ] === $copy_hashes[ $at ] ) {
+						$out[] = $copy_blocks[ $at ];
+					} elseif ( $copy_hashes[ $at ] === $base_hashes[ $at ] ) {
+						$out[] = $live_blocks[ $at ];
+						++$kept;
+					} else {
+						$id          = 'block:' . count( $conflicts );
+						$conflicts[] = array(
+							'id'   => $id,
+							'live' => self::text_of( array( $live_blocks[ $at ] ) ),
+							'copy' => self::text_of( array( $copy_blocks[ $at ] ) ),
+						);
+						$out[]       = isset( $choices[ $id ] ) && 'live' === $choices[ $id ] ? $live_blocks[ $at ] : $copy_blocks[ $at ];
+					}
+				}
 			} else {
 				$id          = 'block:' . count( $conflicts );
 				$conflicts[] = array(
