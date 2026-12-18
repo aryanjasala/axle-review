@@ -98,7 +98,15 @@ final class Visits {
 
 		$changes = null;
 		if ( $seen ) {
-			$diff = Fingerprint::compare( $seen, $current );
+			$compared = $current;
+			if ( $live ) {
+				// A working copy is a draft with its own slug and no date: only its content is compared with the live page.
+				foreach ( array( 'slug', 'sched' ) as $key ) {
+					$seen[ $key ]     = '';
+					$compared[ $key ] = '';
+				}
+			}
+			$diff = Fingerprint::compare( $seen, $compared );
 			if ( $diff['count'] > 0 ) {
 				$changes = Approvals::describe( $diff, $old_id, $seen );
 			}

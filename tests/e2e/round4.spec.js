@@ -85,7 +85,7 @@ test.describe( 'Round 4 fixes', () => {
 		const second = requestCopy( live );
 		wp( 'post', 'meta', 'update', String( second ), 'seo_description', 'From the copy.' );
 		wp( 'post', 'meta', 'update', String( live ), 'seo_description', 'From the live page.' );
-		await expect( async () => wp( 'axle-review', 'change', 'publish', String( second ), '--user=admin' ) ).rejects.toThrow( /edited after this copy was made/ );
+		await expect( async () => wp( 'axle-review', 'change', 'publish', String( second ), '--user=admin' ) ).rejects.toThrow( /same parts/ );
 		wp( 'axle-review', 'change', 'publish', String( second ), '--overwrite', '--user=admin' );
 		expect( metaOf( live, 'seo_description' ) ).toBe( 'From the copy.' );
 	} );

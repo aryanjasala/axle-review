@@ -103,6 +103,8 @@ final class ReviewCommand {
 	/**
 	 * Compares each approval of a post with the text that went live.
 	 *
+	 * @subcommand went-live
+	 *
 	 * ## OPTIONS
 	 *
 	 * <post>

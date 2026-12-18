@@ -136,7 +136,9 @@ final class ChangeCommand {
 	 *
 	 * [--keep-live=<ids>]
 	 * : Comma separated conflict ids (see "change plan") where the live post's version stays, such as block:0,title.
-	 * Conflicts not listed take the copy's version.
+	 *
+	 * [--use-copy=<ids>]
+	 * : Comma separated conflict ids where the copy's version wins, or "all".
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Options.
@@ -144,17 +146,28 @@ final class ChangeCommand {
 	public function publish( $args, $assoc_args ): void {
 		$copy    = (int) ( $args[0] ?? 0 );
 		$resolve = array();
-		$plan    = $this->plan_of( $copy );
-		foreach ( (array) ( $plan['conflicts'] ?? array() ) as $conflict ) {
-			$resolve[ (string) $conflict['id'] ] = 'copy';
+		$ids     = static fn( $value ): array => array_filter( array_map( 'trim', explode( ',', (string) $value ) ) );
+		foreach ( $ids( $assoc_args['use-copy'] ?? '' ) as $id ) {
+			if ( 'all' === $id ) {
+				foreach ( (array) ( $this->plan_of( $copy )['conflicts'] ?? array() ) as $conflict ) {
+					$resolve[ (string) $conflict['id'] ] = 'copy';
+				}
+				continue;
+			}
+			$resolve[ $id ] = 'copy';
 		}
-		foreach ( array_filter( array_map( 'trim', explode( ',', (string) ( $assoc_args['keep-live'] ?? '' ) ) ) ) as $id ) {
+		foreach ( $ids( $assoc_args['keep-live'] ?? '' ) as $id ) {
 			$resolve[ $id ] = 'live';
 		}
 
 		$result = $this->changes->publish( $copy, get_current_user_id(), ! empty( $assoc_args['overwrite'] ), $resolve );
 		if ( is_wp_error( $result ) ) {
-			\WP_CLI::error( $result->get_error_message() );
+			$data    = (array) $result->get_error_data();
+			$message = $result->get_error_message();
+			if ( ! empty( $data['conflicts'] ) ) {
+				$message .= ' Conflicts: ' . implode( ', ', array_column( $data['conflicts'], 'id' ) ) . '. Use --keep-live or --use-copy with these ids, or --overwrite.';
+			}
+			\WP_CLI::error( $message );
 		}
 
 		\WP_CLI::success( sprintf( 'Published the change to post %d. %d live edits kept, %d notes moved. Undo it with: wp axle-review change undo %d', $result['original'], $result['kept'], $result['notes'], $result['original'] ) );

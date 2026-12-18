@@ -189,7 +189,8 @@ final class Fingerprint {
 		$out = array();
 		foreach ( self::field_keys( $post ) as $key ) {
 			$values = get_post_meta( (int) $post->ID, $key, false );
-			if ( ! is_array( $values ) || ! $values ) {
+			// WordPress writes "default" on a save when no template was ever chosen: that is no template.
+			if ( ! is_array( $values ) || ! $values || ( '_wp_page_template' === $key && array( 'default' ) === $values ) ) {
 				continue;
 			}
 			$out[ $key ] = self::short( (string) maybe_serialize( $values ) );

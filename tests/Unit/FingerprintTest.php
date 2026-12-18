@@ -262,4 +262,14 @@ final class FingerprintTest extends ReviewTestCase {
 		$this->blocks[1]['innerHTML'] = '<p>Changed</p>';
 		$this->assertFalse( Fingerprint::same( $old, Fingerprint::of( $this->post( array( 'post_name' => 'spring' ) ) ) ) );
 	}
+
+	public function test_the_default_page_template_that_wordpress_writes_on_a_save_is_not_an_edit(): void {
+		$before = Fingerprint::of( $this->post() );
+
+		$this->fields['_wp_page_template'] = array( 'default' );
+		$this->assertTrue( Fingerprint::same( $before, Fingerprint::of( $this->post() ) ) );
+
+		$this->fields['_wp_page_template'] = array( 'landing.php' );
+		$this->assertFalse( Fingerprint::same( $before, Fingerprint::of( $this->post() ) ) );
+	}
 }
