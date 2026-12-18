@@ -643,6 +643,11 @@ final class Changes implements Service {
 		// 4. The copy's Notes belong to the live post now.
 		$moved = $this->move_notes( $copy_id, $original_id );
 
+		$went_live = get_post( $original_id );
+		if ( $went_live instanceof \WP_Post ) {
+			WentLive::record_live( $went_live );
+		}
+
 		// 5. A record on the live post, then the copy goes.
 		$this->log( $original_id, $user_id, $this->approved_by( $copy_id ) );
 		$this->remember_after( $original_id );

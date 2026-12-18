@@ -132,6 +132,9 @@ final class Approvals implements Service {
 		$previous = (string) $link['decision'];
 
 		$note_id = $this->notes->save_decision_note( $link, $decision, $name, $comment );
+		if ( self::APPROVED === $decision ) {
+			WentLive::record_approved( $note_id, $post );
+		}
 
 		$this->links->update_columns(
 			(int) $link['id'],

@@ -8,6 +8,7 @@
 namespace AryanX\Axle\Review\Cli;
 
 use AryanX\Axle\Review\Approvals;
+use AryanX\Axle\Review\WentLive;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -97,5 +98,73 @@ final class ReviewCommand {
 		);
 
 		\WP_CLI\Utils\format_items( $format, $rows, array( 'link', 'label', 'reviewer', 'decision', 'decided', 'edited', 'comment' ) );
+	}
+
+	/**
+	 * Compares each approval of a post with the text that went live.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <post>
+	 * : Post ID.
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - csv
+	 *   - json
+	 *   - yaml
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Options.
+	 */
+	public function went_live( $args, $assoc_args ): void {
+		$post = get_post( (int) ( $args[0] ?? 0 ) );
+		if ( ! $post ) {
+			\WP_CLI::error( 'That post does not exist.' );
+		}
+
+		$report = WentLive::report( $post );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		if ( 'json' === $format ) {
+			\WP_CLI::line( (string) wp_json_encode( $report ) );
+			return;
+		}
+
+		if ( ! $report['approvals'] ) {
+			\WP_CLI::line( 'No approval of this post kept its text.' );
+			return;
+		}
+
+		\WP_CLI::line( 'recorded' === $report['live']['source'] ? 'Compared with the text kept when the post went live.' : 'No live text was kept for this post: compared with the post as it is now.' );
+		$rows = array();
+		foreach ( $report['approvals'] as $approval ) {
+			if ( $approval['same'] ) {
+				$rows[] = array(
+					'reviewer'      => $approval['reviewer'],
+					'approved'      => $approval['at'],
+					'state'         => 'same',
+					'block'         => '',
+					'approved_text' => '',
+					'live_text'     => '',
+				);
+			}
+			foreach ( $approval['rows'] as $row ) {
+				$rows[] = array(
+					'reviewer'      => $approval['reviewer'],
+					'approved'      => $approval['at'],
+					'state'         => $row['state'],
+					'block'         => $row['label'],
+					'approved_text' => $row['approved'],
+					'live_text'     => $row['live'],
+				);
+			}
+		}
+
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'reviewer', 'approved', 'state', 'block', 'approved_text', 'live_text' ) );
 	}
 }

@@ -36,12 +36,12 @@ function axle_review_uninstall_site(): void {
 		}
 	}
 
-	foreach ( array( '_axr_link_id', '_axr_anchor', '_axr_pending_attach', '_axr_email_verified', '_axr_session', '_axr_orphaned', '_axr_decision' ) as $axle_review_key ) {
+	foreach ( array( '_axr_link_id', '_axr_anchor', '_axr_pending_attach', '_axr_email_verified', '_axr_session', '_axr_orphaned', '_axr_decision', '_axr_approved_text' ) as $axle_review_key ) {
 		delete_metadata( 'comment', 0, $axle_review_key, '', true );
 	}
 
 	// Working copies stay as ordinary drafts; only the plugin's own meta goes. The undo records go too.
-	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_undo' ) as $axle_review_key ) {
+	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live' ) as $axle_review_key ) {
 		delete_metadata( 'post', 0, $axle_review_key, '', true );
 	}
 

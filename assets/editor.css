@@ -142,3 +142,54 @@
 .axle-rv-create-modal .components-toggle-control {
 	margin-bottom: 16px;
 }
+
+.axle-rv-wl .axle-rv-wl__table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+.axle-rv-wl__table th,
+.axle-rv-wl__table td {
+	padding: 8px;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid #dcdcde;
+	overflow-wrap: anywhere;
+}
+
+.axle-rv-wl__state {
+	display: block;
+	font-weight: 400;
+	font-size: 12px;
+}
+
+.axle-rv-wl__row--added td:last-child,
+.axle-rv-wl__row--changed td:last-child {
+	background: #fcf9e8;
+}
+
+.axle-rv-wl__row--removed td:nth-child(2) {
+	background: #fcf0f1;
+}
+
+@media ( max-width: 600px ) {
+	.axle-rv-wl__table thead {
+		position: absolute;
+		clip-path: inset( 50% );
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+
+	.axle-rv-wl__table td::before {
+		content: attr( data-label ) ': ';
+		font-weight: 600;
+	}
+
+	.axle-rv-wl__table tr,
+	.axle-rv-wl__table th,
+	.axle-rv-wl__table td {
+		display: block;
+	}
+}

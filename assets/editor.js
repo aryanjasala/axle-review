@@ -67,6 +67,7 @@
 		changes: __( 'Live page changes could not be loaded. Reload the editor to try again.', 'axle-review' ),
 		state: __( 'The review state could not be loaded. Reload the editor to try again.', 'axle-review' ),
 		activity: __( 'The activity could not be loaded. Reload the editor to try again.', 'axle-review' ),
+		wentLive: __( 'The comparison could not be loaded. Try again.', 'axle-review' ),
 	};
 
 	const UNITS = [
@@ -622,6 +623,81 @@
 	 *
 	 * @param {Object} props The post, and whether the editor is saving it.
 	 */
+	/**
+	 * What went live next to what was approved: for a published post, each approval compared with the
+	 * text that went live, block by block.
+	 *
+	 * @param {Object} props postId.
+	 */
+	function WentLivePanel( { postId } ) {
+		const [ open, setOpen ] = useState( false );
+		const [ report, setReport ] = useState( null );
+		const [ error, setError ] = useState( '' );
+
+		const show = () => {
+			setOpen( true );
+			setError( '' );
+			apiFetch( { path: addQueryArgs( '/axle-review/v1/went-live', { post: postId } ) } )
+				.then( setReport )
+				.catch( () => setError( loadError( 'wentLive' ) ) );
+		};
+
+		const STATE = {
+			changed: __( 'Changed after approval', 'axle-review' ),
+			added: __( 'Went live without approval', 'axle-review' ),
+			removed: __( 'Approved but not live', 'axle-review' ),
+		};
+
+		let body = el( 'p', { 'aria-busy': 'true' }, el( Spinner ) );
+		if ( error ) {
+			body = el( Notice, { status: 'error', isDismissible: false }, error );
+		} else if ( report && ! report.approvals.length ) {
+			body = el( 'p', null, __( 'No approval of this post kept its text. Approvals given from now on do.', 'axle-review' ) );
+		} else if ( report ) {
+			body = el(
+				Fragment,
+				null,
+				el( 'p', { className: 'axle-rv-muted' }, 'recorded' === report.live.source ? __( 'Compared with the text kept when the post went live.', 'axle-review' ) : __( 'No live text was kept for this post, so this is compared with the post as it is now.', 'axle-review' ) ),
+				report.approvals.map( ( approval ) =>
+					el(
+						'section',
+						{ key: approval.note, className: 'axle-rv-wl__approval' },
+						el( 'h3', null, sprintf( /* translators: 1: reviewer name. */ __( 'Approved by %s', 'axle-review' ), approval.reviewer ), ' ', el( Time, { iso: approval.at } ) ),
+						approval.same
+							? el( 'p', null, __( 'What went live is what was approved.', 'axle-review' ) )
+							: el(
+									'table',
+									{ className: 'axle-rv-wl__table' },
+									el( 'caption', { className: 'screen-reader-text' }, __( 'Blocks that differ', 'axle-review' ) ),
+									el( 'thead', null, el( 'tr', null, el( 'th', { scope: 'col' }, __( 'Block', 'axle-review' ) ), el( 'th', { scope: 'col' }, __( 'Approved', 'axle-review' ) ), el( 'th', { scope: 'col' }, __( 'Went live', 'axle-review' ) ) ) ),
+									el(
+										'tbody',
+										null,
+										approval.rows.map( ( row, index ) =>
+											el(
+												'tr',
+												{ key: index, className: 'axle-rv-wl__row axle-rv-wl__row--' + row.state },
+												el( 'th', { scope: 'row' }, row.label, el( 'span', { className: 'axle-rv-wl__state' }, STATE[ row.state ] ) ),
+												el( 'td', { 'data-label': __( 'Approved', 'axle-review' ) }, row.approved ),
+												el( 'td', { 'data-label': __( 'Went live', 'axle-review' ) }, row.live )
+											)
+										)
+									)
+							  ),
+						approval.same || ! approval.unchanged ? null : el( 'p', { className: 'axle-rv-muted' }, sprintf( /* translators: %d: number of blocks. */ _n( '%d block is the same.', '%d blocks are the same.', approval.unchanged, 'axle-review' ), approval.unchanged ) )
+					)
+				)
+			);
+		}
+
+		return el(
+			Fragment,
+			null,
+			el( 'p', null, el( Button, { variant: 'link', onClick: show }, __( 'Compare what went live with what was approved', 'axle-review' ) ) ),
+			open && el( Modal, { title: __( 'What went live', 'axle-review' ), onRequestClose: () => setOpen( false ), className: 'axle-rv-wl' }, body )
+		);
+	}
+
 	function ChangesPanel( { postId, saving } ) {
 		const [ state, setState ] = useState( null );
 		const [ gate, setGate ] = useState( null );
@@ -915,6 +991,7 @@
 				Fragment,
 				null,
 				'trash' !== status && el( ChangesPanel, { postId, saving } ),
+				'publish' === status && el( WentLivePanel, { postId } ),
 				el( 'p', { className: 'axle-rv-muted' }, __( 'Review links stop working once a post is published, private or in the trash.', 'axle-review' ) )
 			);
 		} else if ( error ) {

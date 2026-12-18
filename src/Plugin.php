@@ -24,6 +24,7 @@ use AryanX\Axle\Review\Health\SiteHealth;
 use AryanX\Axle\Review\Rest\ChangeRoutes;
 use AryanX\Axle\Review\Rest\EditorRoutes;
 use AryanX\Axle\Review\Rest\GuestRoutes;
+use AryanX\Axle\Review\Rest\WentLiveRoutes;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -225,6 +226,8 @@ final class Plugin {
 			new GuestRoutes( $this->links, $this->events, $this->access, $this->notes, $this->attacher, $this->approvals ),
 			new EditorRoutes( $this->settings, $this->links, $this->events, $this->attacher, $this->gate, $this->approvals ),
 			new ChangeRoutes( $this->changes ),
+			new WentLive(),
+			new WentLiveRoutes(),
 			new Inbox( $this->notes, $links_page ),
 			$links_page,
 			new SettingsSection( $this->settings ),
