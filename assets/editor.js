@@ -662,7 +662,7 @@
 					el(
 						'section',
 						{ key: approval.note, className: 'axle-rv-wl__approval' },
-						el( 'h3', null, sprintf( /* translators: 1: reviewer name. */ __( 'Approved by %s', 'axle-review' ), approval.reviewer ), ' ', el( Time, { iso: approval.at } ) ),
+						el( 'h3', null, sprintf( /* translators: %s: reviewer name. */ __( 'Approved by %s', 'axle-review' ), approval.reviewer ), ' ', el( Time, { iso: approval.at } ) ),
 						approval.same
 							? el( 'p', null, __( 'What went live is what was approved.', 'axle-review' ) )
 							: el(
