@@ -29,11 +29,18 @@ final class FingerprintTest extends ReviewTestCase {
 	 */
 	private int $image = 0;
 
+	/**
+	 * Custom field values, key => list of values.
+	 *
+	 * @var array<string, array>
+	 */
+	private array $fields = array();
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->blocks = $this->paragraphs( array( 'One', 'Two', 'Three' ) );
 		Functions\when( 'parse_blocks' )->alias( fn() => $this->blocks );
-		Functions\when( 'get_post_meta' )->alias( fn() => $this->image );
+		Functions\when( 'get_post_meta' )->alias( fn( $id = 0, $key = '', $single = false ) => '_thumbnail_id' === $key ? $this->image : ( $single ? '' : ( $this->fields[ $key ] ?? array() ) ) );
 	}
 
 	private function post( array $fields = array() ): \WP_Post {
@@ -204,5 +211,55 @@ final class FingerprintTest extends ReviewTestCase {
 
 		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 70, 'post_parent' => 99 ) ) );
 		$this->assertSame( array(), Fingerprint::previous_text( 42, array( 'revision' => 70 ), array( '1' ) ), 'A revision of another post is never read.' );
+	}
+
+	public function test_a_new_slug_schedule_term_or_seo_field_is_an_edit(): void {
+		$base = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'draft' ) ) );
+
+		$slug = Fingerprint::of( $this->post( array( 'post_name' => 'spring-2', 'post_status' => 'draft' ) ) );
+		$this->assertFalse( Fingerprint::same( $base, $slug ) );
+		$this->assertSame( array( 'slug' ), Fingerprint::compare( $base, $slug )['meta'] );
+
+		$late = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'future', 'post_date_gmt' => '2027-01-05 09:00:00' ) ) );
+		$this->assertSame( array( 'schedule' ), Fingerprint::compare( $base, $late )['meta'] );
+
+		$this->fields['_yoast_wpseo_metadesc'] = array( 'Buy now' );
+		$seo                                   = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'draft' ) ) );
+		$diff                                  = Fingerprint::compare( $base, $seo );
+		$this->assertFalse( $diff['same'] );
+		$this->assertSame( array( 'field:_yoast_wpseo_metadesc' ), $diff['meta'] );
+		$this->assertSame( array( 'SEO description' ), Fingerprint::meta_labels( $diff['meta'] ) );
+	}
+
+	public function test_going_live_on_schedule_is_not_an_edit_and_terms_are(): void {
+		$scheduled = Fingerprint::of( $this->post( array( 'post_status' => 'future', 'post_date_gmt' => '2027-01-05 09:00:00' ) ) );
+		$live      = Fingerprint::of( $this->post( array( 'post_status' => 'publish' ) ) );
+		$this->assertSame( array(), Fingerprint::compare( $scheduled, $live )['meta'] );
+
+		$untagged = Fingerprint::of( $this->post() );
+		Functions\when( 'get_object_taxonomies' )->justReturn( array( 'category' => (object) array( 'public' => true ), 'hidden' => (object) array( 'public' => false ) ) );
+		Functions\when( 'wp_get_object_terms' )->justReturn( array( 5 ) );
+		Functions\when( 'get_taxonomy' )->justReturn( (object) array( 'labels' => (object) array( 'name' => 'Categories' ) ) );
+		$tagged = Fingerprint::of( $this->post() );
+		$this->assertSame( array( 'category' ), array_keys( $tagged['terms'] ) );
+		$this->assertSame( array( 'term:category' ), Fingerprint::compare( $untagged, $tagged )['meta'] );
+		$this->assertSame( array( 'Categories' ), Fingerprint::meta_labels( array( 'term:category' ) ) );
+	}
+
+	public function test_an_approval_from_before_these_parts_were_tracked_still_matches(): void {
+		$now = Fingerprint::of( $this->post( array( 'post_name' => 'spring' ) ) );
+		$old = array(
+			'v'      => 1,
+			'hash'   => $now['lhash'],
+			'title'  => $now['title'],
+			'blocks' => $now['blocks'],
+		);
+
+		$this->assertTrue( Fingerprint::same( $old, $now ) );
+		$this->assertTrue( Fingerprint::base_matches( $now['lhash'], $now ) );
+		$this->assertFalse( Fingerprint::base_matches( '', $now ) );
+
+		$this->blocks[1]['innerHTML'] = '<p>Changed</p>';
+		$this->assertFalse( Fingerprint::same( $old, Fingerprint::of( $this->post( array( 'post_name' => 'spring' ) ) ) ) );
 	}
 }

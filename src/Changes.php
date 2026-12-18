@@ -48,6 +48,11 @@ final class Changes implements Service {
 	public const META_BASE_FIELDS = '_axr_change_base_meta';
 
 	/**
+	 * Copy meta key: the title, excerpt and content the live post had when the copy was made.
+	 */
+	public const META_BASE_CONTENT = '_axr_change_base_content';
+
+	/**
 	 * Post meta on the live post: what Undo puts back (JSON).
 	 */
 	public const META_UNDO = '_axr_change_undo';
@@ -332,6 +337,19 @@ final class Changes implements Service {
 		$copy_id = (int) $copy_id;
 		update_post_meta( $copy_id, self::META_OF, (int) $post->ID );
 		update_post_meta( $copy_id, self::META_BASE, (string) Fingerprint::of( $post )['hash'] );
+		update_post_meta(
+			$copy_id,
+			self::META_BASE_CONTENT,
+			wp_slash(
+				(string) wp_json_encode(
+					array(
+						'title'   => (string) $post->post_title,
+						'excerpt' => (string) $post->post_excerpt,
+						'content' => (string) $post->post_content,
+					)
+				)
+			)
+		);
 		self::sync_meta( (int) $post->ID, $copy_id );
 		update_post_meta( $copy_id, self::META_BASE_FIELDS, wp_slash( (string) wp_json_encode( self::meta_hashes( (int) $post->ID ) ) ) );
 
@@ -351,12 +369,13 @@ final class Changes implements Service {
 	/**
 	 * Merges a copy into its live post.
 	 *
-	 * @param int  $copy_id   Copy ID.
-	 * @param int  $user_id   Who publishes.
-	 * @param bool $overwrite Publish even though the live post was edited after the copy was made.
-	 * @return array{original: int, notes: int, undo: bool}|\WP_Error
+	 * @param int                   $copy_id   Copy ID.
+	 * @param int                   $user_id   Who publishes.
+	 * @param bool                  $overwrite Publish even though the live post was edited after the copy was made.
+	 * @param array<string, string> $resolve Conflict id => "live" or "copy", for parts both sides changed.
+	 * @return array{original: int, notes: int, undo: bool, kept: int}|\WP_Error
 	 */
-	public function publish( int $copy_id, int $user_id, bool $overwrite = false ) {
+	public function publish( int $copy_id, int $user_id, bool $overwrite = false, array $resolve = array() ) {
 		$copy        = get_post( $copy_id );
 		$original_id = $copy instanceof \WP_Post ? self::original_of( $copy_id ) : 0;
 		$original    = $original_id ? get_post( $original_id ) : null;
@@ -377,11 +396,23 @@ final class Changes implements Service {
 			return $blocked;
 		}
 
-		// Custom fields only the live page changed are kept; one both sides changed is asked about.
-		$fields = self::meta_plan( self::base_fields( $copy_id ), self::meta_hashes( (int) $original->ID ), self::meta_hashes( $copy_id ) );
-		$edited = (string) get_post_meta( $copy_id, self::META_BASE, true ) !== (string) Fingerprint::of( $original )['hash'] || $fields['conflicts'];
-		if ( ! $overwrite && $edited ) {
-			return new \WP_Error( 'axle_review_live_changed', __( 'The live post was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' ), array( 'status' => 409 ) );
+		// Edits to the live page meanwhile are kept where the copy did not touch the same part; a part both changed is asked about.
+		$plan = $this->plan( $copy, $original, $overwrite ? array() : $resolve );
+		if ( ! $overwrite && $plan['edited'] && ( $plan['legacy'] || $plan['open'] ) ) {
+			$message = $plan['legacy']
+				? __( 'The live post was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' )
+				: __( 'The live page and this copy both changed some of the same parts. Choose which version to keep for each.', 'axle-review' );
+
+			return new \WP_Error(
+				'axle_review_live_changed',
+				$message,
+				array(
+					'status'    => 409,
+					'legacy'    => $plan['legacy'],
+					'kept'      => $plan['kept'],
+					'conflicts' => $plan['open'],
+				)
+			);
 		}
 
 		$lock = 'axle_review_merge_' . (int) $original->ID;
@@ -391,12 +422,175 @@ final class Changes implements Service {
 		set_transient( $lock, 1, MINUTE_IN_SECONDS );
 
 		try {
-			$result = $this->merge( $copy, $original, $user_id, $fields['keep'] );
+			$result = $this->merge( $copy, $original, $user_id, $overwrite ? $plan['keep_fields'] : $plan['keep'], $overwrite ? array() : $plan['parts'] );
 		} finally {
 			delete_transient( $lock );
 		}
 
+		if ( ! is_wp_error( $result ) ) {
+			$result['kept'] = $overwrite ? 0 : (int) $plan['kept'];
+			if ( $result['kept'] > 0 ) {
+				/**
+				 * Fires after a change went live and kept edits made to the live page meanwhile.
+				 *
+				 * @param int   $original_id The live post.
+				 * @param int   $copy_id     The copy, now deleted.
+				 * @param int   $kept        How many live edits were kept (blocks, title, excerpt, custom fields).
+				 * @param array $conflicts   The parts both sides changed, with the side that was chosen for each in "choice".
+				 */
+				do_action( 'axle_review_change_live_edits_kept', (int) $original->ID, $copy_id, $result['kept'], array_map( static fn( $conflict ) => $conflict + array( 'choice' => (string) ( $resolve[ $conflict['id'] ] ?? 'copy' ) ), $plan['conflicts'] ) );
+			}
+		}
+
 		return $result;
+	}
+
+	/**
+	 * What publishing a copy would do about edits made to the live page since
+	 * the copy was made: which edits are kept, and which parts both sides
+	 * changed (conflicts).
+	 *
+	 * @param \WP_Post              $copy    Working copy.
+	 * @param \WP_Post              $original Live post.
+	 * @param array<string, string> $resolve Conflict id (block:N, title, excerpt, field:KEY) => "live" or "copy".
+	 * @return array{legacy: bool, edited: bool, kept: int, conflicts: array, open: array, keep: string[], keep_fields: string[], parts: array}
+	 */
+	public function plan( \WP_Post $copy, \WP_Post $original, array $resolve = array() ): array {
+		$fields = self::meta_plan( self::base_fields( (int) $copy->ID ), self::meta_hashes( (int) $original->ID ), self::meta_hashes( (int) $copy->ID ) );
+		$base   = self::base_content( (int) $copy->ID );
+		$latest = Fingerprint::of( $original );
+
+		$plan = array(
+			'legacy'      => false,
+			'edited'      => false,
+			'kept'        => count( $fields['keep'] ),
+			'conflicts'   => array(),
+			'open'        => array(),
+			'keep'        => $fields['keep'],
+			'keep_fields' => $fields['keep'],
+			'parts'       => array(),
+		);
+
+		foreach ( $fields['conflicts'] as $key ) {
+			$labels              = Fingerprint::meta_labels( array( 'field:' . $key ) );
+			$plan['conflicts'][] = array(
+				'id'    => 'field:' . $key,
+				'label' => (string) ( $labels[0] ?? $key ),
+				'live'  => '',
+				'copy'  => '',
+			);
+		}
+
+		/**
+		 * Filters whether publishing a change keeps edits made to the live page
+		 * meanwhile. Return false to ask for a replace-or-cancel decision instead.
+		 *
+		 * @param bool     $merge    Whether to merge. Default true.
+		 * @param \WP_Post $copy     The working copy.
+		 * @param \WP_Post $original The live post.
+		 */
+		$merge = (bool) apply_filters( 'axle_review_change_merge_live_edits', true, $copy, $original );
+
+		if ( null === $base || ! $merge ) {
+			// A copy made before the starting text was kept: the old all-or-nothing check.
+			$plan['legacy'] = true;
+			$plan['edited'] = ! Fingerprint::base_matches( (string) get_post_meta( (int) $copy->ID, self::META_BASE, true ), $latest ) || (bool) $fields['conflicts'];
+		} else {
+			$content = Merge::content( $base['content'], (string) $original->post_content, (string) $copy->post_content, self::choices( $resolve, 'block:' ) );
+			if ( null === $content ) {
+				$plan['legacy'] = true;
+				$plan['edited'] = ! Fingerprint::base_matches( (string) get_post_meta( (int) $copy->ID, self::META_BASE, true ), $latest ) || (bool) $fields['conflicts'];
+			} else {
+				$title   = Merge::scalar( $base['title'], (string) $original->post_title, (string) $copy->post_title, (string) ( $resolve['title'] ?? '' ) );
+				$excerpt = Merge::scalar( $base['excerpt'], (string) $original->post_excerpt, (string) $copy->post_excerpt, (string) ( $resolve['excerpt'] ?? '' ) );
+
+				foreach ( $content['conflicts'] as $conflict ) {
+					$plan['conflicts'][] = array(
+						'id'    => $conflict['id'],
+						'label' => __( 'Text', 'axle-review' ),
+						'live'  => $conflict['live'],
+						'copy'  => $conflict['copy'],
+					);
+				}
+				foreach ( array(
+					'title'   => array( __( 'Title', 'axle-review' ), $title, (string) $original->post_title, (string) $copy->post_title ),
+					'excerpt' => array( __( 'Excerpt', 'axle-review' ), $excerpt, (string) $original->post_excerpt, (string) $copy->post_excerpt ),
+				) as $id => $row ) {
+					if ( $row[1]['conflict'] ) {
+						$plan['conflicts'][] = array(
+							'id'    => $id,
+							'label' => $row[0],
+							'live'  => mb_substr( $row[2], 0, 300 ),
+							'copy'  => mb_substr( $row[3], 0, 300 ),
+						);
+					}
+				}
+
+				$plan['kept']  += (int) $content['kept'] + (int) $title['kept'] + (int) $excerpt['kept'];
+				$plan['parts']  = array(
+					'content' => $content['kept'] > 0 || array_intersect( array_keys( $resolve ), array_column( $content['conflicts'], 'id' ) ) ? $content['content'] : null,
+					'title'   => $title['value'],
+					'excerpt' => $excerpt['value'],
+				);
+				$plan['edited'] = $plan['kept'] > 0 || (bool) $plan['conflicts'];
+			}
+		}
+
+		// A conflict is open until the person publishing has chosen a side for it.
+		foreach ( $plan['conflicts'] as $conflict ) {
+			$choice = (string) ( $resolve[ $conflict['id'] ] ?? '' );
+			if ( ! in_array( $choice, array( 'live', 'copy' ), true ) ) {
+				$plan['open'][] = $conflict;
+			} elseif ( 'live' === $choice && 0 === strpos( $conflict['id'], 'field:' ) ) {
+				$plan['keep'][] = substr( $conflict['id'], 6 );
+			}
+		}
+
+		/**
+		 * Filters what publishing a change will do about edits made to the live page meanwhile.
+		 *
+		 * @param array    $plan     kept (live edits kept), conflicts, open (not yet chosen), keep (custom fields left as live) and parts.
+		 * @param \WP_Post $copy     The working copy.
+		 * @param \WP_Post $original The live post.
+		 */
+		return (array) apply_filters( 'axle_review_change_merge_plan', $plan, $copy, $original );
+	}
+
+	/**
+	 * The choices for one kind of conflict.
+	 *
+	 * @param array<string, string> $resolve All choices.
+	 * @param string                $prefix  Id prefix.
+	 * @return array<string, string>
+	 */
+	private static function choices( array $resolve, string $prefix ): array {
+		$out = array();
+		foreach ( $resolve as $id => $choice ) {
+			if ( 0 === strpos( (string) $id, $prefix ) && in_array( $choice, array( 'live', 'copy' ), true ) ) {
+				$out[ (string) $id ] = (string) $choice;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The text the live post had when a copy was made.
+	 *
+	 * @param int $copy_id Copy ID.
+	 * @return array{title: string, excerpt: string, content: string}|null Null for a copy made before it was kept.
+	 */
+	private static function base_content( int $copy_id ): ?array {
+		$stored = json_decode( (string) get_post_meta( $copy_id, self::META_BASE_CONTENT, true ), true );
+		if ( ! is_array( $stored ) || ! isset( $stored['content'] ) ) {
+			return null;
+		}
+
+		return array(
+			'title'   => (string) ( $stored['title'] ?? '' ),
+			'excerpt' => (string) ( $stored['excerpt'] ?? '' ),
+			'content' => (string) $stored['content'],
+		);
 	}
 
 	/**
@@ -406,9 +600,10 @@ final class Changes implements Service {
 	 * @param \WP_Post $original Live post.
 	 * @param int      $user_id  Who publishes.
 	 * @param string[] $keep     Custom fields only the live page changed since the copy was made.
+	 * @param array    $parts    content (null for the copy's own), title and excerpt, from plan(). Empty takes the copy's.
 	 * @return array{original: int, notes: int, undo: bool}|\WP_Error
 	 */
-	private function merge( \WP_Post $copy, \WP_Post $original, int $user_id, array $keep = array() ) {
+	private function merge( \WP_Post $copy, \WP_Post $original, int $user_id, array $keep = array(), array $parts = array() ) {
 		$original_id = (int) $original->ID;
 		$copy_id     = (int) $copy->ID;
 
@@ -424,13 +619,14 @@ final class Changes implements Service {
 		$this->store_undo( $original, $revision );
 
 		// 2. The content. Notes that were already on the live post stay on their blocks where the block is unchanged.
-		$content = self::carry_notes( (string) $original->post_content, (string) $copy->post_content );
-		$updated = self::write_stored(
+		$incoming = isset( $parts['content'] ) && is_string( $parts['content'] ) ? $parts['content'] : (string) $copy->post_content;
+		$content  = self::carry_notes( (string) $original->post_content, $incoming );
+		$updated  = self::write_stored(
 			array(
 				'ID'           => $original_id,
-				'post_title'   => $copy->post_title,
+				'post_title'   => isset( $parts['title'] ) ? (string) $parts['title'] : $copy->post_title,
 				'post_content' => $content,
-				'post_excerpt' => $copy->post_excerpt,
+				'post_excerpt' => isset( $parts['excerpt'] ) ? (string) $parts['excerpt'] : $copy->post_excerpt,
 			)
 		);
 
@@ -1004,6 +1200,11 @@ final class Changes implements Service {
 			'copy'        => null,
 			'original'    => null,
 			'liveChanged' => false,
+			'liveEdits'   => array(
+				'legacy'    => false,
+				'kept'      => 0,
+				'conflicts' => array(),
+			),
 			'undo'        => self::undo_state( $id ),
 		);
 
@@ -1021,7 +1222,14 @@ final class Changes implements Service {
 					'url'     => 'publish' === $original->post_status ? get_permalink( $original ) : '',
 					'editUrl' => $may ? (string) get_edit_post_link( $original_id, 'raw' ) : '',
 				);
-				$state['liveChanged'] = (string) get_post_meta( $id, self::META_BASE, true ) !== (string) Fingerprint::of( $original )['hash'];
+				$copy_post            = get_post( $id );
+				$plan                 = $copy_post instanceof \WP_Post ? $this->plan( $copy_post, $original ) : array();
+				$state['liveChanged'] = ! empty( $plan['edited'] );
+				$state['liveEdits']   = array(
+					'legacy'    => ! empty( $plan['legacy'] ),
+					'kept'      => (int) ( $plan['kept'] ?? 0 ),
+					'conflicts' => array_values( (array) ( $plan['conflicts'] ?? array() ) ),
+				);
 			}
 
 			return $state;

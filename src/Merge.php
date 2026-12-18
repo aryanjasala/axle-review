@@ -1,0 +1,229 @@
+<?php
+/**
+ * A three-way merge of two edits of the same page, block by block.
+ *
+ * @package AryanX\Axle\Review
+ */
+
+namespace AryanX\Axle\Review;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Base is what the page was when the working copy was made. Live is the page
+ * now, copy is the reviewed change. A top-level block only one side changed
+ * goes through as that side has it. A stretch of blocks both sides changed,
+ * to different results, is a conflict: the person publishing picks a side.
+ *
+ * Blocks are matched by a hash of the block and everything inside it, so a
+ * block that moved is not a change.
+ */
+final class Merge {
+
+	/**
+	 * Longest list of top-level blocks (base size times the other side) worth aligning.
+	 */
+	private const MAX_CELLS = 4000000;
+
+	/**
+	 * A hash of a block and its inner blocks.
+	 *
+	 * @param array $block Parsed block.
+	 * @return string
+	 */
+	public static function deep_hash( array $block ): string {
+		$parts = array( (string) ( $block['blockName'] ?? '' ) . ':' . Fingerprint::block_hash( $block ) );
+		foreach ( (array) ( $block['innerBlocks'] ?? array() ) as $inner ) {
+			$parts[] = self::deep_hash( (array) $inner );
+		}
+
+		return substr( md5( implode( '|', $parts ) ), 0, 12 );
+	}
+
+	/**
+	 * The top-level blocks of some content, with empty freeform parts left out.
+	 *
+	 * @param string $content Post content.
+	 * @return array<int, array>
+	 */
+	public static function top_level( string $content ): array {
+		$blocks = array();
+		foreach ( parse_blocks( $content ) as $block ) {
+			if ( ! empty( $block['blockName'] ) || '' !== trim( $block['innerHTML'] ) ) {
+				$blocks[] = $block;
+			}
+		}
+
+		return $blocks;
+	}
+
+	/**
+	 * Merges the content of three versions.
+	 *
+	 * @param string               $base    Content when the copy was made.
+	 * @param string               $live    Content of the live post now.
+	 * @param string               $copy    Content of the reviewed copy.
+	 * @param array<string,string> $choices Conflict id (such as "block:2") => "live" or "copy".
+	 * @return array{content: string, kept: int, conflicts: array<int, array{id: string, live: string, copy: string}>}|null Null when the lists are too long to align.
+	 */
+	public static function content( string $base, string $live, string $copy, array $choices = array() ): ?array {
+		$b = self::top_level( $base );
+		$l = self::top_level( $live );
+		$c = self::top_level( $copy );
+
+		$bh = array_map( array( self::class, 'deep_hash' ), $b );
+		$lh = array_map( array( self::class, 'deep_hash' ), $l );
+		$ch = array_map( array( self::class, 'deep_hash' ), $c );
+
+		if ( count( $bh ) * max( count( $lh ), count( $ch ), 1 ) > self::MAX_CELLS ) {
+			return null;
+		}
+
+		$in_live = self::lcs( $bh, $lh );
+		$in_copy = self::lcs( $bh, $ch );
+
+		// Anchors: base blocks both sides still have, in order.
+		$anchors = array();
+		foreach ( $in_live as $i => $j ) {
+			if ( isset( $in_copy[ $i ] ) ) {
+				$anchors[] = array( $i, $j, $in_copy[ $i ] );
+			}
+		}
+		$anchors[] = array( count( $b ), count( $l ), count( $c ) );
+
+		$out       = array();
+		$kept      = 0;
+		$conflicts = array();
+		$last      = array( -1, -1, -1 );
+
+		foreach ( $anchors as $anchor ) {
+			$base_range = array( $last[0] + 1, $anchor[0] );
+			$live_range = array( $last[1] + 1, $anchor[1] );
+			$copy_range = array( $last[2] + 1, $anchor[2] );
+
+			$base_hashes = array_slice( $bh, $base_range[0], $base_range[1] - $base_range[0] );
+			$live_hashes = array_slice( $lh, $live_range[0], $live_range[1] - $live_range[0] );
+			$copy_hashes = array_slice( $ch, $copy_range[0], $copy_range[1] - $copy_range[0] );
+
+			$live_blocks = array_slice( $l, $live_range[0], $live_range[1] - $live_range[0] );
+			$copy_blocks = array_slice( $c, $copy_range[0], $copy_range[1] - $copy_range[0] );
+
+			if ( $live_hashes === $base_hashes ) {
+				$out = array_merge( $out, $copy_blocks );
+			} elseif ( $copy_hashes === $base_hashes || $live_hashes === $copy_hashes ) {
+				$out = array_merge( $out, $live_blocks );
+				if ( $copy_hashes === $base_hashes ) {
+					$kept += max( 1, count( $live_blocks ), count( $base_hashes ) );
+				}
+			} else {
+				$id          = 'block:' . count( $conflicts );
+				$conflicts[] = array(
+					'id'   => $id,
+					'live' => self::text_of( $live_blocks ),
+					'copy' => self::text_of( $copy_blocks ),
+				);
+				$pick        = isset( $choices[ $id ] ) && 'live' === $choices[ $id ] ? $live_blocks : $copy_blocks;
+				$out         = array_merge( $out, $pick );
+			}
+
+			// The anchor block itself is the same on every side; the live one keeps its Notes.
+			if ( $anchor[1] < count( $l ) ) {
+				$out[] = $l[ $anchor[1] ];
+			}
+			$last = $anchor;
+		}
+
+		return array(
+			'content'   => serialize_blocks( $out ),
+			'kept'      => $kept,
+			'conflicts' => $conflicts,
+		);
+	}
+
+	/**
+	 * A one-line text of some blocks, for the choice a person makes.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return string
+	 */
+	private static function text_of( array $blocks ): string {
+		$text = array();
+		foreach ( $blocks as $block ) {
+			$one = Anchor::text( $block );
+			if ( '' === $one ) {
+				$one = Fingerprint::block_label( (string) ( $block['blockName'] ?? 'core/freeform' ) );
+			}
+			$text[] = $one;
+		}
+		$text = trim( implode( ' ', $text ) );
+
+		return '' === $text ? '' : mb_substr( $text, 0, 300 );
+	}
+
+	/**
+	 * A value both sides may have changed: title or excerpt.
+	 *
+	 * @param string $base   When the copy was made.
+	 * @param string $live   Live now.
+	 * @param string $copy   The copy.
+	 * @param string $choice "live" or "copy" when it is a conflict.
+	 * @return array{value: string, kept: bool, conflict: bool}
+	 */
+	public static function scalar( string $base, string $live, string $copy, string $choice = '' ): array {
+		if ( $live === $base || $live === $copy ) {
+			return array(
+				'value'    => $copy,
+				'kept'     => false,
+				'conflict' => false,
+			);
+		}
+		if ( $copy === $base ) {
+			return array(
+				'value'    => $live,
+				'kept'     => true,
+				'conflict' => false,
+			);
+		}
+
+		return array(
+			'value'    => 'live' === $choice ? $live : $copy,
+			'kept'     => false,
+			'conflict' => true,
+		);
+	}
+
+	/**
+	 * Longest common subsequence of two hash lists.
+	 *
+	 * @param string[] $a First list.
+	 * @param string[] $b Second list.
+	 * @return array<int, int> Index in $a => index in $b of the matched pairs.
+	 */
+	private static function lcs( array $a, array $b ): array {
+		$n = count( $a );
+		$m = count( $b );
+		$t = array_fill( 0, $n + 1, array_fill( 0, $m + 1, 0 ) );
+		for ( $i = $n - 1; $i >= 0; $i-- ) {
+			for ( $j = $m - 1; $j >= 0; $j-- ) {
+				$t[ $i ][ $j ] = $a[ $i ] === $b[ $j ] ? $t[ $i + 1 ][ $j + 1 ] + 1 : max( $t[ $i + 1 ][ $j ], $t[ $i ][ $j + 1 ] );
+			}
+		}
+
+		$pairs = array();
+		$i     = 0;
+		$j     = 0;
+		while ( $i < $n && $j < $m ) {
+			if ( $a[ $i ] === $b[ $j ] ) {
+				$pairs[ $i ] = $j;
+				++$i;
+				++$j;
+			} elseif ( $t[ $i + 1 ][ $j ] >= $t[ $i ][ $j + 1 ] ) {
+				++$i;
+			} else {
+				++$j;
+			}
+		}
+
+		return $pairs;
+	}
+}
