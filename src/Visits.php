@@ -83,7 +83,7 @@ final class Visits {
 			$live   = false;
 		}
 
-		if ( ! $last || ! hash_equals( (string) $last['hash'], (string) $current['hash'] ) ) {
+		if ( ! Fingerprint::same( $last, $current ) ) {
 			$stored                    = $current;
 			$stored['revision']        = Fingerprint::matching_revision( $post );
 			$columns['visit_snapshot'] = Fingerprint::encode( $stored );
@@ -98,7 +98,15 @@ final class Visits {
 
 		$changes = null;
 		if ( $seen ) {
-			$diff = Fingerprint::compare( $seen, $current );
+			$compared = $current;
+			if ( $live ) {
+				// A working copy is a draft with its own slug and no date: only its content is compared with the live page.
+				foreach ( array( 'slug', 'sched' ) as $key ) {
+					$seen[ $key ]     = '';
+					$compared[ $key ] = '';
+				}
+			}
+			$diff = Fingerprint::compare( $seen, $compared );
 			if ( $diff['count'] > 0 ) {
 				$changes = Approvals::describe( $diff, $old_id, $seen );
 			}

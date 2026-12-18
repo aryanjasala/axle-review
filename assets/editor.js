@@ -30,7 +30,7 @@
 	const { Fragment, useState, useEffect, useCallback, useRef } = wp.element;
 	const { __, _n, sprintf } = wp.i18n;
 	const { registerPlugin } = wp.plugins;
-	const { PanelRow, Button, TextControl, SelectControl, ToggleControl, TextareaControl, Notice, Spinner, Modal } = wp.components;
+	const { PanelRow, Button, TextControl, SelectControl, RadioControl, ToggleControl, TextareaControl, Notice, Spinner, Modal } = wp.components;
 	const { useSelect, select, dispatch } = wp.data;
 	const apiFetch = wp.apiFetch;
 	const { addQueryArgs } = wp.url;
@@ -67,6 +67,7 @@
 		changes: __( 'Live page changes could not be loaded. Reload the editor to try again.', 'axle-review' ),
 		state: __( 'The review state could not be loaded. Reload the editor to try again.', 'axle-review' ),
 		activity: __( 'The activity could not be loaded. Reload the editor to try again.', 'axle-review' ),
+		wentLive: __( 'The comparison could not be loaded. Try again.', 'axle-review' ),
 	};
 
 	const UNITS = [
@@ -122,6 +123,64 @@
 				el( Button, { variant: 'primary', isDestructive: true, onClick: onConfirm }, label )
 			)
 		);
+	}
+
+	/**
+	 * Asks which version to keep for each part the live page and the copy both changed.
+	 *
+	 * @param {Object} props conflicts ( id, label, live, copy ), kept ( live edits kept without asking ), and what Publish and Cancel do.
+	 */
+	function ConflictChoices( { conflicts, kept, onPublish, onCancel } ) {
+		const [ choices, setChoices ] = useState( () => {
+			const start = {};
+			conflicts.forEach( ( item ) => {
+				start[ item.id ] = 'live';
+			} );
+			return start;
+		} );
+		const quote = ( value, fallback ) => ( value ? '\u201c' + value + '\u201d' : fallback );
+
+		return el(
+			Modal,
+			{ title: __( 'Edits to the live page', 'axle-review' ), onRequestClose: onCancel, className: 'axle-rv-confirm-modal axle-rv-conflicts' },
+			kept > 0 && el( 'p', null, sprintf( /* translators: %d: number of edits. */ _n( '%d edit made to the live page is kept.', '%d edits made to the live page are kept.', kept, 'axle-review' ), kept ) ),
+			el( 'p', null, __( 'The live page and this copy both changed the parts below. Choose the version to keep for each. The version that is live now stays in the undo.', 'axle-review' ) ),
+			conflicts.map( ( item ) =>
+				el( RadioControl, {
+					key: item.id,
+					label: item.label,
+					selected: choices[ item.id ],
+					options: [
+						{ label: sprintf( /* translators: %s: the text on the live page. */ __( 'Keep the live page: %s', 'axle-review' ), quote( item.live, __( 'its version', 'axle-review' ) ) ), value: 'live' },
+						{ label: sprintf( /* translators: %s: the text in the copy. */ __( 'Use the copy: %s', 'axle-review' ), quote( item.copy, __( 'its version', 'axle-review' ) ) ), value: 'copy' },
+					],
+					onChange: ( value ) => setChoices( Object.assign( {}, choices, { [ item.id ]: value } ) ),
+				} )
+			),
+			el(
+				'div',
+				{ className: 'axle-rv-confirm-modal__actions' },
+				el( Button, { variant: 'secondary', onClick: onCancel }, __( 'Cancel', 'axle-review' ) ),
+				el( Button, { variant: 'primary', onClick: () => onPublish( choices ) }, __( 'Publish the change', 'axle-review' ) )
+			)
+		);
+	}
+
+	/**
+	 * What the panel says about edits made to the live page since the copy was made.
+	 *
+	 * @param {Object} edits state.liveEdits: legacy, kept, conflicts.
+	 * @return {string} Message.
+	 */
+	function liveNotice( edits ) {
+		if ( ! edits || edits.legacy ) {
+			return __( 'The live page was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' );
+		}
+		const asked = ( edits.conflicts || [] ).length;
+		if ( asked ) {
+			return sprintf( /* translators: %d: number of parts both sides changed. */ _n( 'The live page was edited after this copy was made. %d part was changed on both sides, and you will choose which version to keep. Other edits are kept.', 'The live page was edited after this copy was made. %d parts were changed on both sides, and you will choose which version to keep for each. Other edits are kept.', asked, 'axle-review' ), asked );
+		}
+		return __( 'The live page was edited after this copy was made. Those edits are kept when you publish the change.', 'axle-review' );
 	}
 
 	/**
@@ -564,12 +623,88 @@
 	 *
 	 * @param {Object} props The post, and whether the editor is saving it.
 	 */
+	/**
+	 * What went live next to what was approved: for a published post, each approval compared with the
+	 * text that went live, block by block.
+	 *
+	 * @param {Object} props postId.
+	 */
+	function WentLivePanel( { postId } ) {
+		const [ open, setOpen ] = useState( false );
+		const [ report, setReport ] = useState( null );
+		const [ error, setError ] = useState( '' );
+
+		const show = () => {
+			setOpen( true );
+			setError( '' );
+			apiFetch( { path: addQueryArgs( '/axle-review/v1/went-live', { post: postId } ) } )
+				.then( setReport )
+				.catch( () => setError( loadError( 'wentLive' ) ) );
+		};
+
+		const STATE = {
+			changed: __( 'Changed after approval', 'axle-review' ),
+			added: __( 'Went live without approval', 'axle-review' ),
+			removed: __( 'Approved but not live', 'axle-review' ),
+		};
+
+		let body = el( 'p', { 'aria-busy': 'true' }, el( Spinner ) );
+		if ( error ) {
+			body = el( Notice, { status: 'error', isDismissible: false }, error );
+		} else if ( report && ! report.approvals.length ) {
+			body = el( 'p', null, __( 'No approval of this post kept its text. Approvals given from now on do.', 'axle-review' ) );
+		} else if ( report ) {
+			body = el(
+				Fragment,
+				null,
+				el( 'p', { className: 'axle-rv-muted' }, 'recorded' === report.live.source ? __( 'Compared with the text kept when the post went live.', 'axle-review' ) : __( 'No live text was kept for this post, so this is compared with the post as it is now.', 'axle-review' ) ),
+				report.approvals.map( ( approval ) =>
+					el(
+						'section',
+						{ key: approval.note, className: 'axle-rv-wl__approval' },
+						el( 'h3', null, sprintf( /* translators: %s: reviewer name. */ __( 'Approved by %s', 'axle-review' ), approval.reviewer ), ' ', el( Time, { iso: approval.at } ) ),
+						approval.same
+							? el( 'p', null, __( 'What went live is what was approved.', 'axle-review' ) )
+							: el(
+									'table',
+									{ className: 'axle-rv-wl__table' },
+									el( 'caption', { className: 'screen-reader-text' }, __( 'Blocks that differ', 'axle-review' ) ),
+									el( 'thead', null, el( 'tr', null, el( 'th', { scope: 'col' }, __( 'Block', 'axle-review' ) ), el( 'th', { scope: 'col' }, __( 'Approved', 'axle-review' ) ), el( 'th', { scope: 'col' }, __( 'Went live', 'axle-review' ) ) ) ),
+									el(
+										'tbody',
+										null,
+										approval.rows.map( ( row, index ) =>
+											el(
+												'tr',
+												{ key: index, className: 'axle-rv-wl__row axle-rv-wl__row--' + row.state },
+												el( 'th', { scope: 'row' }, row.label, el( 'span', { className: 'axle-rv-wl__state' }, STATE[ row.state ] ) ),
+												el( 'td', { 'data-label': __( 'Approved', 'axle-review' ) }, row.approved ),
+												el( 'td', { 'data-label': __( 'Went live', 'axle-review' ) }, row.live )
+											)
+										)
+									)
+							  ),
+						approval.same || ! approval.unchanged ? null : el( 'p', { className: 'axle-rv-muted' }, sprintf( /* translators: %d: number of blocks. */ _n( '%d block is the same.', '%d blocks are the same.', approval.unchanged, 'axle-review' ), approval.unchanged ) )
+					)
+				)
+			);
+		}
+
+		return el(
+			Fragment,
+			null,
+			el( 'p', null, el( Button, { variant: 'link', onClick: show }, __( 'Compare what went live with what was approved', 'axle-review' ) ) ),
+			open && el( Modal, { title: __( 'What went live', 'axle-review' ), onRequestClose: () => setOpen( false ), className: 'axle-rv-wl' }, body )
+		);
+	}
+
 	function ChangesPanel( { postId, saving } ) {
 		const [ state, setState ] = useState( null );
 		const [ gate, setGate ] = useState( null );
 		const [ error, setError ] = useState( '' );
 		const [ busy, setBusy ] = useState( '' );
 		const [ confirm, setConfirm ] = useState( null );
+		const [ conflicts, setConflicts ] = useState( null );
 		const [ reason, setReason ] = useState( '' );
 		const loaded = useRef( false );
 
@@ -629,13 +764,13 @@
 				} );
 		};
 
-		const publish = ( overwrite ) => {
+		const publish = ( overwrite, resolve ) => {
 			setBusy( 'publish' );
 			setError( '' );
 			setConfirm( null );
 			const save = select( 'core/editor' ).isEditedPostDirty() ? dispatch( 'core/editor' ).savePost() : Promise.resolve();
 			Promise.resolve( save )
-				.then( () => apiFetch( { path: '/axle-review/v1/changes/publish', method: 'POST', data: { post: postId, overwrite: !! overwrite } } ) )
+				.then( () => apiFetch( { path: '/axle-review/v1/changes/publish', method: 'POST', data: { post: postId, overwrite: !! overwrite, resolve: resolve || {} } } ) )
 				.then( ( result ) => {
 					doAction( 'axleReview.changePublished', result );
 					window.location.assign( result.editUrl );
@@ -643,7 +778,12 @@
 				.catch( ( problem ) => {
 					if ( problem && 'axle_review_live_changed' === problem.code ) {
 						setBusy( '' );
-						setConfirm( 'overwrite' );
+						if ( problem.data && ! problem.data.legacy && Array.isArray( problem.data.conflicts ) && problem.data.conflicts.length ) {
+							setConflicts( problem.data );
+							setConfirm( 'conflicts' );
+						} else {
+							setConfirm( 'overwrite' );
+						}
 						return;
 					}
 					fail( problem, __( 'The change could not be published.', 'axle-review' ) );
@@ -698,7 +838,7 @@
 					el( 'p', { className: 'axle-rv-change__text' }, el( 'strong', null, live && live.title ? sprintf( /* translators: %s: title of the live page. */ __( 'A change to "%s"', 'axle-review' ), live.title ) : __( 'A change to a live page', 'axle-review' ) ) ),
 					el( 'p', { className: 'axle-rv-muted' }, __( 'The live page does not change until you publish the change. Share this copy with a review link first.', 'axle-review' ) ),
 					live && live.url && el( 'p', null, el( 'a', { href: live.url, target: '_blank', rel: 'noopener noreferrer' }, __( 'View the live page', 'axle-review' ) ) ),
-					state.liveChanged && el( Notice, { status: 'warning', isDismissible: false }, __( 'The live page was edited after this copy was made. Publishing the change replaces those edits. They stay in the undo.', 'axle-review' ) ),
+					state.liveChanged && el( Notice, { status: 'warning', isDismissible: false }, liveNotice( state.liveEdits ) ),
 					notice,
 					blocked && gate.message && el( Notice, { status: 'warning', isDismissible: false }, gate.message ),
 					blocked &&
@@ -723,6 +863,14 @@
 						message: live && live.title ? sprintf( /* translators: %s: title of the live page. */ __( 'The live page "%s" is replaced by this copy right away, with its address, comments and categories kept. The version that is live now is kept, and you can undo this. This copy is deleted.', 'axle-review' ), live.title ) : __( 'The live page is replaced by this copy right away, with its address, comments and categories kept. The version that is live now is kept, and you can undo this. This copy is deleted.', 'axle-review' ),
 						label: __( 'Publish the change', 'axle-review' ),
 						onConfirm: () => publish( false ),
+						onCancel: () => setConfirm( null ),
+					} ),
+				'conflicts' === confirm &&
+					conflicts &&
+					el( ConflictChoices, {
+						conflicts: conflicts.conflicts,
+						kept: conflicts.kept || 0,
+						onPublish: ( choices ) => publish( false, choices ),
 						onCancel: () => setConfirm( null ),
 					} ),
 				'overwrite' === confirm &&
@@ -843,6 +991,7 @@
 				Fragment,
 				null,
 				'trash' !== status && el( ChangesPanel, { postId, saving } ),
+				'publish' === status && el( WentLivePanel, { postId } ),
 				el( 'p', { className: 'axle-rv-muted' }, __( 'Review links stop working once a post is published, private or in the trash.', 'axle-review' ) )
 			);
 		} else if ( error ) {

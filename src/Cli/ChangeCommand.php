@@ -132,18 +132,84 @@ final class ChangeCommand {
 	 * : ID of the working copy.
 	 *
 	 * [--overwrite]
-	 * : Publish even though the live post was edited after the copy was made.
+	 * : Publish the copy as it is, replacing every edit made to the live post after the copy was made.
+	 *
+	 * [--keep-live=<ids>]
+	 * : Comma separated conflict ids (see "change plan") where the live post's version stays, such as block:0,title.
+	 *
+	 * [--use-copy=<ids>]
+	 * : Comma separated conflict ids where the copy's version wins, or "all".
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Options.
 	 */
 	public function publish( $args, $assoc_args ): void {
-		$result = $this->changes->publish( (int) ( $args[0] ?? 0 ), get_current_user_id(), ! empty( $assoc_args['overwrite'] ) );
-		if ( is_wp_error( $result ) ) {
-			\WP_CLI::error( $result->get_error_message() );
+		$copy    = (int) ( $args[0] ?? 0 );
+		$resolve = array();
+		$ids     = static fn( $value ): array => array_filter( array_map( 'trim', explode( ',', (string) $value ) ) );
+		foreach ( $ids( $assoc_args['use-copy'] ?? '' ) as $id ) {
+			if ( 'all' === $id ) {
+				foreach ( (array) ( $this->plan_of( $copy )['conflicts'] ?? array() ) as $conflict ) {
+					$resolve[ (string) $conflict['id'] ] = 'copy';
+				}
+				continue;
+			}
+			$resolve[ $id ] = 'copy';
+		}
+		foreach ( $ids( $assoc_args['keep-live'] ?? '' ) as $id ) {
+			$resolve[ $id ] = 'live';
 		}
 
-		\WP_CLI::success( sprintf( 'Published the change to post %d. %d notes moved. Undo it with: wp axle-review change undo %d', $result['original'], $result['notes'], $result['original'] ) );
+		$result = $this->changes->publish( $copy, get_current_user_id(), ! empty( $assoc_args['overwrite'] ), $resolve );
+		if ( is_wp_error( $result ) ) {
+			$data    = (array) $result->get_error_data();
+			$message = $result->get_error_message();
+			if ( ! empty( $data['conflicts'] ) ) {
+				$message .= ' Conflicts: ' . implode( ', ', array_column( $data['conflicts'], 'id' ) ) . '. Use --keep-live or --use-copy with these ids, or --overwrite.';
+			}
+			\WP_CLI::error( $message );
+		}
+
+		\WP_CLI::success( sprintf( 'Published the change to post %d. %d live edits kept, %d notes moved. Undo it with: wp axle-review change undo %d', $result['original'], $result['kept'], $result['notes'], $result['original'] ) );
+	}
+
+	/**
+	 * Shows what publishing would do about edits made to the live post since the copy was made.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <copy>
+	 * : ID of the working copy.
+	 *
+	 * [--format=<format>]
+	 * : table, json, csv or yaml. Default table.
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Options.
+	 */
+	public function plan( $args, $assoc_args ): void {
+		$plan = $this->plan_of( (int) ( $args[0] ?? 0 ) );
+		if ( ! $plan ) {
+			\WP_CLI::error( 'This is not a working copy of a live post.' );
+		}
+
+		\WP_CLI::log( sprintf( '%d live edits would be kept. %d parts were changed on both sides.', (int) $plan['kept'], count( $plan['conflicts'] ) ) );
+		if ( $plan['conflicts'] ) {
+			\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $plan['conflicts'], array( 'id', 'label', 'live', 'copy' ) );
+		}
+	}
+
+	/**
+	 * The plan for a copy, or an empty array when the ID is not a copy.
+	 *
+	 * @param int $copy_id Copy ID.
+	 * @return array
+	 */
+	private function plan_of( int $copy_id ): array {
+		$copy     = get_post( $copy_id );
+		$original = $copy instanceof \WP_Post ? get_post( Changes::original_of( $copy_id ) ) : null;
+
+		return $copy instanceof \WP_Post && $original instanceof \WP_Post ? $this->changes->plan( $copy, $original ) : array();
 	}
 
 	/**

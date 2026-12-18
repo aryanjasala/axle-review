@@ -23,6 +23,7 @@ final class Gate implements Service {
 
 	public const ERROR_CODE      = 'axle_review_unresolved_notes';
 	public const ERROR_APPROVALS = 'axle_review_approvals_missing';
+	public const ERROR_LAUNCH    = 'axle_review_launch_waiting';
 
 	/**
 	 * Settings.
@@ -46,16 +47,25 @@ final class Gate implements Service {
 	private ?Approvals $approvals;
 
 	/**
+	 * Launches.
+	 *
+	 * @var Launches|null
+	 */
+	private ?Launches $launches;
+
+	/**
 	 * Sets up the gate.
 	 *
 	 * @param Settings       $settings  Settings.
 	 * @param Notes          $notes     Notes.
 	 * @param Approvals|null $approvals Approvals.
+	 * @param Launches|null  $launches  Launches.
 	 */
-	public function __construct( Settings $settings, Notes $notes, ?Approvals $approvals = null ) {
+	public function __construct( Settings $settings, Notes $notes, ?Approvals $approvals = null, ?Launches $launches = null ) {
 		$this->settings  = $settings;
 		$this->notes     = $notes;
 		$this->approvals = $approvals;
+		$this->launches  = $launches;
 	}
 
 	/**
@@ -140,19 +150,21 @@ final class Gate implements Service {
 	 * Whether publishing a post is held back, and why.
 	 *
 	 * @param \WP_Post $post Post.
-	 * @return array{enabled: bool, blocks: bool, notes: \WP_Comment[], open: int, approvals: array|null}
+	 * @return array{enabled: bool, blocks: bool, notes: \WP_Comment[], open: int, approvals: array|null, launch: array|null}
 	 */
 	public function readiness( \WP_Post $post ): array {
 		$enabled   = $this->enabled_for( $post );
 		$notes     = $this->blocking( $post );
 		$approvals = $enabled ? $this->approvals_missing( $post ) : null;
+		$launch    = $enabled && $this->launches ? $this->launches->holding( $post ) : null;
 
 		return array(
 			'enabled'   => $enabled,
-			'blocks'    => $enabled && ( count( $notes ) > 0 || null !== $approvals ),
+			'blocks'    => $enabled && ( count( $notes ) > 0 || null !== $approvals || null !== $launch ),
 			'notes'     => $notes,
 			'open'      => $this->notes->unresolved_count( (int) $post->ID ),
 			'approvals' => $approvals,
+			'launch'    => $launch,
 		);
 	}
 
@@ -170,6 +182,34 @@ final class Gate implements Service {
 		$count = $this->approvals->gate_count( $post );
 
 		return $count['met'] ? null : $count;
+	}
+
+	/**
+	 * The message shown when a launch that is not fully approved holds back a post.
+	 *
+	 * @param array    $launch launch, ready and total from Launches::holding().
+	 * @param \WP_Post $post   Post.
+	 * @return string
+	 */
+	public static function launch_message( array $launch, \WP_Post $post ): string {
+		$message = sprintf(
+			/* translators: 1: launch name, 2: posts approved, 3: posts in the launch. */
+			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved.', 'axle-review' ),
+			(string) $launch['launch']['name'],
+			(int) $launch['ready'],
+			(int) $launch['total']
+		);
+
+		/**
+		 * Filters the message shown when a launch holds back a post.
+		 *
+		 * @param string   $message Message.
+		 * @param array    $launch  launch, ready and total.
+		 * @param \WP_Post $post    The post.
+		 */
+		$filtered = (string) apply_filters( 'axle_review_gate_launch_message', $message, $launch, $post );
+
+		return '' !== trim( $filtered ) ? $filtered : $message;
 	}
 
 	/**
@@ -282,12 +322,37 @@ final class Gate implements Service {
 
 		$blocking  = $this->blocking( $post );
 		$approvals = $this->approvals_missing( self::candidate( $post, $incoming ) );
-		if ( ! $blocking && ! $approvals ) {
+		$launch    = $this->launches ? $this->launches->holding( $post ) : null;
+		if ( ! $blocking && ! $approvals && ! $launch ) {
 			return null;
 		}
 
 		if ( $this->has_override( (int) $post->ID ) ) {
 			return null;
+		}
+
+		if ( ! $blocking && ! $approvals && $launch ) {
+			/**
+			 * Fires when a launch that is not fully approved held back one of its posts.
+			 *
+			 * @param \WP_Post $post   The post.
+			 * @param array    $launch launch, ready and total.
+			 * @param string   $to     The status it was moving to.
+			 */
+			do_action( 'axle_review_gate_launch_blocked', $post, $launch, $to );
+
+			return new \WP_Error(
+				self::ERROR_LAUNCH,
+				self::launch_message( $launch, $post ),
+				array(
+					'status' => 409,
+					'launch' => array(
+						'id'    => (int) $launch['launch']['id'],
+						'ready' => (int) $launch['ready'],
+						'total' => (int) $launch['total'],
+					),
+				)
+			);
 		}
 
 		if ( ! $blocking ) {

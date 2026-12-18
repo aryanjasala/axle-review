@@ -32,7 +32,12 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * Links stop when a post is published, so the most common job, changing a live page, used to get no review. Choose "Ask for review of a change" on a published post and you get a working copy: a draft that points to the live page.
 * Share the copy with a review link like any draft. Reviewers see it with changes marked from the live page, and the publish gate waits for approvals and open notes.
 * "Publish the change" puts it live in one click. The page keeps its address, comments and categories, takes the copy's content, custom fields and featured image, and the copy's notes move over. The version that was live is kept, and "Undo that change" brings it back.
-* If someone edited the live page after the copy was made, publishing asks first. It works from WP-CLI too.
+* If someone edited the live page after the copy was made, publishing keeps those edits where the copy did not touch the same part, and asks only where both changed the same block, title or field. You choose which version to keep for each. It works from WP-CLI too.
+
+**Launches and history:**
+
+* One link for drafts that go out together: a launch address opens a page listing every draft and where it stands. Each draft keeps its own notes and approval, and the publish gate holds all of them until the whole launch is approved.
+* After a post goes live, compare what went live with what was approved, block by block. It works even when revisions are off.
 
 **Reviewing:**
 
@@ -109,7 +114,7 @@ No. WordPress still emails the post author about notes made in the editor and, o
 
 = What happens to an approval when someone edits the post? =
 
-It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. Adding a note, on a block or on selected text, is not an edit. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
+It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. A changed slug, publish date, category or tag, page template, SEO title or SEO description counts too. Adding a note, on a block or on selected text, is not an edit. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
 
 = Why does Ask again change the link? =
 

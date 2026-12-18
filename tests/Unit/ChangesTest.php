@@ -347,4 +347,97 @@ final class ChangesTest extends ReviewTestCase {
 
 		$this->assertSame( 'axle_review_change_not_live', $this->changes()->publish( 50, 1 )->get_error_code() );
 	}
+
+	/**
+	 * A live post and its copy, with the text the live post had when the copy was made.
+	 *
+	 * @param string[] $base Paragraphs when the copy was made.
+	 * @param string[] $live Paragraphs on the live post now.
+	 * @param string[] $copy Paragraphs in the copy.
+	 * @return array{0: \WP_Post, 1: \WP_Post} Copy, live post.
+	 */
+	private function pair( array $base, array $live, array $copy ): array {
+		Functions\when( 'get_post_meta' )->alias( fn( $id, $key = '', $single = false ) => '' === $key ? array() : ( $this->meta[ (int) $id ][ $key ] ?? '' ) );
+		Functions\when( 'maybe_unserialize' )->returnArg();
+
+		$paragraphs = static fn( array $texts ): string => (string) wp_json_encode(
+			array_map(
+				static fn( $text ) => array(
+					'blockName'   => 'core/paragraph',
+					'attrs'       => array(),
+					'innerBlocks' => array(),
+					'innerHTML'   => '<p>' . $text . '</p>',
+				),
+				$texts
+			)
+		);
+
+		$original               = $this->post( 42 );
+		$original->post_content = $paragraphs( $live );
+		$original->post_excerpt = '';
+		$copy_post               = $this->post( 50, 'draft' );
+		$copy_post->post_content = $paragraphs( $copy );
+		$copy_post->post_excerpt = '';
+
+		$this->meta[50][ Changes::META_OF ]           = 42;
+		$this->meta[50][ Changes::META_BASE_CONTENT ] = (string) wp_json_encode(
+			array(
+				'title'   => 'Pricing',
+				'excerpt' => '',
+				'content' => $paragraphs( $base ),
+			)
+		);
+
+		return array( $copy_post, $original );
+	}
+
+	public function test_a_live_edit_is_kept_and_asks_nothing(): void {
+		list( $copy, $original ) = $this->pair( array( 'A', 'B', 'C' ), array( 'A', 'B fixed', 'C' ), array( 'A', 'B', 'C', 'D' ) );
+		$plan                    = $this->changes()->plan( $copy, $original );
+
+		$this->assertFalse( $plan['legacy'] );
+		$this->assertTrue( $plan['edited'] );
+		$this->assertSame( 1, $plan['kept'] );
+		$this->assertSame( array(), $plan['open'] );
+		$this->assertStringContainsString( 'B fixed', (string) $plan['parts']['content'] );
+		$this->assertStringContainsString( '>D<', (string) $plan['parts']['content'] );
+	}
+
+	public function test_a_part_both_sides_changed_stays_open_until_a_side_is_chosen(): void {
+		list( $copy, $original ) = $this->pair( array( 'A', 'B' ), array( 'A', 'B live' ), array( 'A', 'B copy' ) );
+
+		$open = $this->changes()->plan( $copy, $original );
+		$this->assertSame( array( 'block:0' ), array_column( $open['open'], 'id' ) );
+
+		$chosen = $this->changes()->plan( $copy, $original, array( 'block:0' => 'live' ) );
+		$this->assertSame( array(), $chosen['open'] );
+		$this->assertStringContainsString( 'B live', (string) $chosen['parts']['content'] );
+	}
+
+	public function test_publishing_asks_with_the_conflicts_and_goes_through_once_chosen(): void {
+		list( $copy, $original ) = $this->pair( array( 'A', 'B' ), array( 'A', 'B live' ), array( 'A', 'B copy' ) );
+		unset( $copy, $original );
+
+		$error = $this->changes()->publish( 50, 1 );
+		$this->assertSame( 'axle_review_live_changed', $error->get_error_code() );
+		$this->assertSame( 'block:0', $error->get_error_data()['conflicts'][0]['id'] );
+		$this->assertFalse( $error->get_error_data()['legacy'] );
+	}
+
+	public function test_a_copy_without_a_kept_starting_text_keeps_the_replace_or_cancel_rule(): void {
+		list( $copy, $original ) = $this->pair( array( 'A' ), array( 'A' ), array( 'A' ) );
+		unset( $this->meta[50][ Changes::META_BASE_CONTENT ] );
+		$this->meta[50][ Changes::META_BASE ] = 'older-hash';
+		$plan                                 = $this->changes()->plan( $copy, $original );
+
+		$this->assertTrue( $plan['legacy'] );
+		$this->assertTrue( $plan['edited'] );
+	}
+
+	public function test_a_site_can_turn_live_edit_merging_off(): void {
+		list( $copy, $original ) = $this->pair( array( 'A', 'B' ), array( 'A', 'B live' ), array( 'A', 'B' ) );
+		Filters\expectApplied( 'axle_review_change_merge_live_edits' )->andReturn( false );
+
+		$this->assertTrue( $this->changes()->plan( $copy, $original )['legacy'] );
+	}
 }

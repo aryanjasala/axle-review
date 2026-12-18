@@ -41,16 +41,178 @@ final class Fingerprint {
 		$title   = self::short( (string) $post->post_title );
 		$excerpt = self::short( (string) $post->post_excerpt );
 		$image   = (string) (int) get_post_meta( (int) $post->ID, '_thumbnail_id', true );
+		$legacy  = hash( 'sha256', (string) wp_json_encode( array( $title, $excerpt, $image, $blocks ) ) );
+
+		$slug   = self::short( self::custom_slug( $post ) );
+		$sched  = self::schedule_of( $post );
+		$terms  = self::terms_of( $post );
+		$fields = self::fields_of( $post );
 
 		return array(
 			'v'        => self::VERSION,
-			'hash'     => hash( 'sha256', (string) wp_json_encode( array( $title, $excerpt, $image, $blocks ) ) ),
+			'hash'     => hash( 'sha256', (string) wp_json_encode( array( $legacy, $slug, $sched, $terms, $fields ) ) ),
+			'lhash'    => $legacy,
 			'title'    => $title,
 			'excerpt'  => $excerpt,
 			'image'    => $image,
+			'slug'     => $slug,
+			'sched'    => $sched,
+			'terms'    => $terms,
+			'fields'   => $fields,
 			'blocks'   => $blocks,
 			'revision' => 0,
 		);
+	}
+
+	/**
+	 * Whether a post still matches an older snapshot. A snapshot saved before
+	 * slug, terms, schedule and fields were tracked has no "lhash", and is
+	 * compared on what it did record.
+	 *
+	 * @param array|null $old    Older snapshot.
+	 * @param array      $latest Snapshot of the post now.
+	 * @return bool
+	 */
+	public static function same( ?array $old, array $latest ): bool {
+		if ( ! $old ) {
+			return false;
+		}
+		if ( isset( $old['lhash'] ) ) {
+			return hash_equals( (string) $old['hash'], (string) $latest['hash'] );
+		}
+
+		return hash_equals( (string) $old['hash'], (string) $latest['lhash'] );
+	}
+
+	/**
+	 * Whether a stored base hash (from a working copy) still matches a post.
+	 *
+	 * @param string $stored Hash stored when the copy was made.
+	 * @param array  $latest Snapshot of the live post now.
+	 * @return bool
+	 */
+	public static function base_matches( string $stored, array $latest ): bool {
+		return '' !== $stored && ( hash_equals( $stored, (string) $latest['hash'] ) || hash_equals( $stored, (string) $latest['lhash'] ) );
+	}
+
+	/**
+	 * The slug of a post when someone chose it. A slug WordPress made from the
+	 * title (or the same with a number added) is empty here, so the slug
+	 * WordPress fills in on a save or at publishing is not an edit.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return string
+	 */
+	private static function custom_slug( \WP_Post $post ): string {
+		$slug = (string) $post->post_name;
+		$auto = sanitize_title( (string) $post->post_title );
+
+		return '' === $slug || 1 === preg_match( '/^' . preg_quote( $auto, '/' ) . '(-\d+)?$/', $slug ) ? '' : $slug;
+	}
+
+	/**
+	 * The scheduled date of a post, "live" once it is published, empty otherwise.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return string
+	 */
+	private static function schedule_of( \WP_Post $post ): string {
+		if ( 'future' === $post->post_status ) {
+			return (string) $post->post_date_gmt;
+		}
+
+		return 'publish' === $post->post_status ? 'live' : '';
+	}
+
+	/**
+	 * Hash of the terms of each public taxonomy of a post.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return array<string, string> Taxonomy => short hash. Taxonomies without terms are left out.
+	 */
+	private static function terms_of( \WP_Post $post ): array {
+		$taxonomies = (array) get_object_taxonomies( $post->post_type, 'objects' );
+		$names      = array();
+		foreach ( $taxonomies as $name => $taxonomy ) {
+			if ( ! empty( $taxonomy->public ) ) {
+				$names[] = (string) $name;
+			}
+		}
+
+		/**
+		 * Filters the taxonomies whose terms an approval covers.
+		 *
+		 * @param string[] $names     Taxonomy names (the public ones by default).
+		 * @param \WP_Post $post      The post.
+		 */
+		$names = (array) apply_filters( 'axle_review_fingerprint_taxonomies', $names, $post );
+
+		$out = array();
+		foreach ( array_values( array_unique( array_map( 'strval', $names ) ) ) as $name ) {
+			$ids = wp_get_object_terms( (int) $post->ID, $name, array( 'fields' => 'ids' ) );
+			if ( ! is_array( $ids ) || ! $ids ) {
+				continue;
+			}
+			$ids = array_map( 'intval', $ids );
+			sort( $ids );
+			$out[ $name ] = self::short( implode( ',', $ids ) );
+		}
+		ksort( $out );
+
+		return $out;
+	}
+
+	/**
+	 * The custom fields an approval covers: the ones registered for the REST
+	 * API, the page template, and the SEO title and description of the common
+	 * SEO plugins.
+	 *
+	 * @param \WP_Post $post Post (or its post type is enough).
+	 * @return string[] Meta keys.
+	 */
+	public static function field_keys( \WP_Post $post ): array {
+		$keys = array( '_wp_page_template', '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_canonical', '_yoast_wpseo_meta-robots-noindex', 'rank_math_title', 'rank_math_description', 'rank_math_canonical_url', 'rank_math_robots' );
+
+		if ( function_exists( 'get_registered_meta_keys' ) ) {
+			foreach ( (array) get_registered_meta_keys( 'post', (string) $post->post_type ) as $key => $args ) {
+				if ( ! empty( $args['show_in_rest'] ) ) {
+					$keys[] = (string) $key;
+				}
+			}
+		}
+
+		/**
+		 * Filters the custom fields an approval covers. A change to one of them after
+		 * approval marks the approval "Edited since approval".
+		 *
+		 * @param string[] $keys Meta keys.
+		 * @param \WP_Post $post The post.
+		 */
+		$keys = (array) apply_filters( 'axle_review_fingerprint_fields', $keys, $post );
+		$keys = array_filter( array_map( 'strval', $keys ), static fn( $key ) => '' !== $key );
+
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
+	 * Short hash of each covered field that has a value.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return array<string, string> Meta key => hash.
+	 */
+	private static function fields_of( \WP_Post $post ): array {
+		$out = array();
+		foreach ( self::field_keys( $post ) as $key ) {
+			$values = get_post_meta( (int) $post->ID, $key, false );
+			// WordPress writes "default" on a save when no template was ever chosen: that is no template.
+			if ( ! is_array( $values ) || ! $values || ( '_wp_page_template' === $key && array( 'default' ) === $values ) ) {
+				continue;
+			}
+			$out[ $key ] = self::short( (string) maybe_serialize( $values ) );
+		}
+		ksort( $out );
+
+		return $out;
 	}
 
 	/**
@@ -275,7 +437,7 @@ final class Fingerprint {
 	 */
 	public static function compare( array $old, array $latest ): array {
 		$result = array(
-			'same'    => ( $old['hash'] ?? '' ) === ( $latest['hash'] ?? '' ),
+			'same'    => self::same( $old, $latest ),
 			'changed' => array(),
 			'added'   => array(),
 			'removed' => array(),
@@ -289,6 +451,29 @@ final class Fingerprint {
 		foreach ( array( 'title', 'excerpt', 'image' ) as $key ) {
 			if ( ( $old[ $key ] ?? '' ) !== ( $latest[ $key ] ?? '' ) ) {
 				$result['meta'][] = $key;
+			}
+		}
+
+		// Snapshots from before slug, terms, schedule and fields were tracked have none of them to compare.
+		if ( isset( $old['lhash'] ) ) {
+			if ( ( $old['slug'] ?? '' ) !== ( $latest['slug'] ?? '' ) ) {
+				$result['meta'][] = 'slug';
+			}
+			// A post that went live on its own schedule is not an edit.
+			if ( ( $old['sched'] ?? '' ) !== ( $latest['sched'] ?? '' ) && 'live' !== ( $latest['sched'] ?? '' ) ) {
+				$result['meta'][] = 'schedule';
+			}
+			foreach ( array(
+				'terms'  => 'term:',
+				'fields' => 'field:',
+			) as $part => $prefix ) {
+				$was = (array) ( $old[ $part ] ?? array() );
+				$now = (array) ( $latest[ $part ] ?? array() );
+				foreach ( array_unique( array_merge( array_keys( $was ), array_keys( $now ) ) ) as $key ) {
+					if ( ( $was[ $key ] ?? '' ) !== ( $now[ $key ] ?? '' ) ) {
+						$result['meta'][] = $prefix . $key;
+					}
+				}
 			}
 		}
 
@@ -402,13 +587,44 @@ final class Fingerprint {
 	 * @return string[]
 	 */
 	public static function meta_labels( array $keys ): array {
-		$labels = array(
-			'title'   => __( 'Title', 'axle-review' ),
-			'excerpt' => __( 'Excerpt', 'axle-review' ),
-			'image'   => __( 'Featured image', 'axle-review' ),
+		$fixed = array(
+			'title'    => __( 'Title', 'axle-review' ),
+			'excerpt'  => __( 'Excerpt', 'axle-review' ),
+			'image'    => __( 'Featured image', 'axle-review' ),
+			'slug'     => __( 'Link (slug)', 'axle-review' ),
+			'schedule' => __( 'Publish date', 'axle-review' ),
+		);
+		$seo   = array(
+			'_wp_page_template'                => __( 'Page template', 'axle-review' ),
+			'_yoast_wpseo_title'               => __( 'SEO title', 'axle-review' ),
+			'rank_math_title'                  => __( 'SEO title', 'axle-review' ),
+			'_yoast_wpseo_metadesc'            => __( 'SEO description', 'axle-review' ),
+			'rank_math_description'            => __( 'SEO description', 'axle-review' ),
+			'_yoast_wpseo_canonical'           => __( 'Canonical URL', 'axle-review' ),
+			'rank_math_canonical_url'          => __( 'Canonical URL', 'axle-review' ),
+			'_yoast_wpseo_meta-robots-noindex' => __( 'Search engine visibility', 'axle-review' ),
+			'rank_math_robots'                 => __( 'Search engine visibility', 'axle-review' ),
 		);
 
-		return array_values( array_map( static fn( $key ) => $labels[ $key ] ?? (string) $key, $keys ) );
+		$labels = array();
+		foreach ( $keys as $key ) {
+			$key = (string) $key;
+			if ( isset( $fixed[ $key ] ) ) {
+				$label = $fixed[ $key ];
+			} elseif ( 0 === strpos( $key, 'term:' ) ) {
+				$taxonomy = function_exists( 'get_taxonomy' ) ? get_taxonomy( substr( $key, 5 ) ) : null;
+				$label    = $taxonomy && ! empty( $taxonomy->labels->name ) ? (string) $taxonomy->labels->name : substr( $key, 5 );
+			} elseif ( 0 === strpos( $key, 'field:' ) ) {
+				$name = substr( $key, 6 );
+				/* translators: %s: custom field name. */
+				$label = $seo[ $name ] ?? sprintf( __( 'Field %s', 'axle-review' ), $name );
+			} else {
+				$label = $key;
+			}
+			$labels[] = $label;
+		}
+
+		return array_values( array_unique( $labels ) );
 	}
 
 	/**

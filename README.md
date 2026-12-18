@@ -33,21 +33,24 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 
 ## Features
 
-- **Review links** from the editor's "Share for review" panel, the posts list or WP-CLI: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
-- A review-by date on a link: it shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder, with a new link, the day before
-- Activity per link: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or pause every link at once after a leak
-- Review a change to a live page: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
-- Links die on their own when the post is published, made private or trashed, and when the person who made them is deleted
-- Notes on blocks for people without an account: the reviewer clicks a block (or tabs to it), writes a note, and it is saved as a core Note on that block. Selected text travels as a quote. Works on phones
-- Safe with an editor open: the note shows up on its block in the open editor within seconds, and saving the older copy does not drop it
-- Reviewers see their own threads and your replies on their next visit, never your editors' notes, and other reviewers' only if you allow it per link
-- Sign-off that notices later edits: a reviewer approves or asks for changes, with their name and an optional comment. Each approval records a fingerprint of the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. Ask the reviewer again with one click: they get a new link and see only what changed
-- Changes since the last visit: a reviewer who returns sees a bar such as "5 blocks changed since your visit on Monday", with next and previous buttons, changed blocks outlined, new blocks marked, removed blocks listed, and the earlier text of a block one click away. The earlier text comes from core revisions; with revisions off the changed blocks are still marked
-- Review state where you work: "2 of 3 approved" or "Changes requested by Priya" in the editor panel and on the posts list, with each decision, name and relative time. Decisions are mirrored as Notes on the post, so they show in Dashboard > Notes
+- **Review links** from the editor's "Share for review" panel, the posts list, WP-CLI or an ability: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
+- **Activity per link**: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or **pause every link** at once after a leak
+- **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
+- **Links die on their own** when the post is published, made private or trashed, and when the person who made them is deleted
+- **Notes on blocks for people without an account**: the reviewer clicks a block (or tabs to it), writes a note, and it is saved as a core Note on that block. Selected text travels as a quote. Works on phones
+- **Safe with an editor open**: the note shows up on its block in the open editor within seconds, and saving the older copy does not drop it
+- **Reviewers see their own threads** and your replies on their next visit, never your editors' notes, and other reviewers' only if you allow it per link
+- **Sign-off that notices later edits**: a reviewer approves or asks for changes, with their name and an optional comment. Each approval records a fingerprint of the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. Ask the reviewer again with one click: they get a new link and see only what changed
+- **What changed since I last looked**: a reviewer who returns sees a bar such as "5 blocks changed since your visit on Monday", with next and previous buttons, changed blocks outlined, new blocks marked, removed blocks listed, and the earlier text of a block one click away. The earlier text comes from core revisions; with revisions off the changed blocks are still marked
+- **Review state where you work**: "2 of 3 approved" or "Changes requested by Priya" in the editor panel and on the posts list, with each decision, name and relative time. Decisions are mirrored as Notes on the post, so they show in Dashboard > Notes
 - **Dashboard > Notes**: every note on the site, and the Review links you shared, in one menu item. Unresolved, Mentions me (7.1+), On my posts, From reviewers, Resolved, All, Review links. Reply, resolve and reopen from the list, bulk resolve, and a Notes column on the posts list
 - **Publish gate** (off by default): a post with open notes cannot be published or scheduled. Optionally it also needs a number of approvals, and ignores approvals given to an older version. Editors can publish anyway with a reason, which is logged on the post
-- Alerts: instant email, an hourly or daily digest, or nothing, per user, for reviewer notes and replies to your notes. Optional Slack webhook
-- Read-only abilities so an AI agent can read notes and check publish readiness (no ability changes anything or approves for a reviewer), WP-CLI for everything, privacy export and erase, and a Site Health check that spots page caches serving review pages
+- **Alerts**: instant email, an hourly or daily digest, or nothing, per user, for reviewer notes and replies to your notes. Optional Slack webhook
+- **Abilities** so an AI agent can read notes, leave notes on blocks, check publish readiness and read the review state (agents can never approve for a reviewer); **WP-CLI** for everything; **privacy** export and erase; a **Site Health** check that spots page caches serving review pages
+- **Approvals that cover what ships**: an approval also notices a changed slug, scheduled date, terms, SEO title and description, page template and registered custom fields, not only the blocks
+- **Keep live edits when a reviewed change goes live**: publishing merges block by block against what the page was when the copy was made, keeps a typo fixed on the live page meanwhile, and asks only where both sides changed the same part
+- **One link for a whole launch**: one address lists every draft of a launch, each with its own notes and approval, and the publish gate holds all of them until the whole launch is approved
+- **What went live next to what was approved**: after publishing, compare each approval with the text that went live, block by block, even when revisions are off
 
 ## Install
 
@@ -92,16 +95,20 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog"><br><sub>The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="A reviewer leaving a note on a block of the draft"><br><sub>A reviewer leaving a note on a block of the draft</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Dashboard > Notes: every open note, with reply, resolve and reopen"><br><sub>Dashboard > Notes: every open note, with reply, resolve and reopen</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments"><br><sub>Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The editor before publishing, with the gate holding back a post that has open notes"><br><sub>The editor before publishing, with the gate holding back a post that has open notes</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="Settings > Writing > Review: the publish gate, link defaults and Slack"><br><sub>Settings > Writing > Review: the publish gate, link defaults and Slack</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-7.png" alt="The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code""><br><sub>The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code"</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-8.png" alt="A working copy of a live page in the editor: share it, then "Publish the change" when it is approved"><br><sub>A working copy of a live page in the editor: share it, then "Publish the change" when it is approved</sub></td>
   </tr>
 </table>
 
@@ -109,7 +116,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | Links, the review page, review of a change to a live page, sign-off and what changed since a visit, how reviewer notes become core Notes, the inbox, the gate, alerts, hooks, abilities, REST, WP-CLI, data and privacy |
+| [Reference](docs/REFERENCE.md) | Links, the review page, review of a change to a live page and the edits made to it meanwhile, launches, what went live next to what was approved, sign-off and what changed since a visit, how reviewer notes become core Notes, the inbox, the gate, alerts, hooks, abilities, REST, WP-CLI, data and privacy |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -138,10 +145,9 @@ src/
 ├── Attacher.php          puts reviewer notes on their block
 ├── Gate.php              the publish gate
 ├── Alerts.php            email, digests and Slack
-├── Reminders.php         the one reminder before a review-by date
 ├── Lifecycle.php         what ends links, clean-up
 ├── Privacy.php           export, erase and policy text
-├── Abilities.php         read-only abilities for agents
+├── Abilities.php         abilities for agents
 ├── Frontend/ReviewView.php  the review page and its gates
 ├── Rest/                 guest and editor routes
 ├── Admin/                inbox, links, settings, profile, editor assets
@@ -173,13 +179,13 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-leftovers/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Leftovers](https://github.com/aryanjasala/axle-leftovers) | Find what deleted plugins and themes left behind, see who owns it and why, and clean it up with undo |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-license-tracker/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle License Tracker](https://github.com/aryanjasala/axle-license-tracker) | See which premium plugins are licensed, which lapsed and stopped getting updates, and what renews when |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
-| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, see the diff, reset them, send them to Git, move them to another site or lock them |
+| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 

@@ -49,7 +49,8 @@ final class Links {
 		$expires   = (int) ( $args['expires'] ?? 0 );
 		$expires   = max( MINUTE_IN_SECONDS, min( Settings::max_expiry(), $expires > 0 ? $expires : 7 * DAY_IN_SECONDS ) );
 		$max_views = max( 0, min( 100000, (int) ( $args['max_views'] ?? 0 ) ) );
-		$token     = self::new_token();
+		// A launch derives each post's token from its own, so one address opens them all.
+		$token = isset( $args['token'] ) && is_string( $args['token'] ) && strlen( $args['token'] ) >= 40 && 1 === preg_match( '/^[A-Za-z0-9_-]+$/', $args['token'] ) ? $args['token'] : self::new_token();
 		// Sanitized like any text field, here and where a reviewer types it, so the two match.
 		$password = isset( $args['password'] ) ? sanitize_text_field( (string) $args['password'] ) : '';
 

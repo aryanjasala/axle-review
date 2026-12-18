@@ -141,21 +141,51 @@ test.describe( 'Review a change to a live page', () => {
 		expect( post( original ).content ).toContain( '15 dollars' );
 	} );
 
-	test( 'an edit to the live page after the copy was made asks before it is replaced', async () => {
+	test( 'a part both sides changed asks before it is replaced', async () => {
 		const { original, copy } = seedWorkingCopy();
 		wp( 'option', 'delete', 'axle_review_settings' );
-		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+		editPost( original, '12 dollars', '13 dollars' );
 
-		await expect( async () => wp( 'axle-review', 'change', 'publish', String( copy ) ) ).rejects.toThrow( /edited after this copy was made/ );
-		expect( post( original ).content ).toContain( '30 day' );
+		await expect( async () => wp( 'axle-review', 'change', 'publish', String( copy ) ) ).rejects.toThrow( /same parts/ );
+		expect( post( original ).content ).toContain( '13 dollars' );
 		wp( 'axle-review', 'change', 'publish', String( copy ), '--overwrite', '--user=admin' );
-		expect( post( original ).content ).toContain( '14 day' );
+		expect( post( original ).content ).toContain( '15 dollars' );
 
 		// Undo also asks when the live page was edited since.
 		editPost( original, '15 dollars', '16 dollars' );
 		await expect( async () => wp( 'axle-review', 'change', 'undo', String( original ) ) ).rejects.toThrow( /edited after the change went live/ );
 		wp( 'axle-review', 'change', 'undo', String( original ), '--overwrite', '--user=admin' );
-		expect( post( original ).content ).toContain( '12 dollars' );
+		expect( post( original ).content ).toContain( '13 dollars' );
+	} );
+
+	test( 'an edit only the live page made is kept when the change goes live', async () => {
+		const { original, copy } = seedWorkingCopy();
+		wp( 'option', 'delete', 'axle_review_settings' );
+		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+
+		const plan = wp( 'axle-review', 'change', 'plan', String( copy ), '--user=admin' );
+		expect( plan ).toContain( '1 live edits would be kept' );
+
+		wp( 'axle-review', 'change', 'publish', String( copy ), '--user=admin' );
+		const after = post( original ).content;
+		expect( after ).toContain( '15 dollars' );
+		expect( after ).toContain( '30 day' );
+		expect( after ).not.toContain( '14 day' );
+	} );
+
+	test( 'a part both sides changed can keep the live version', async () => {
+		const { original, copy } = seedWorkingCopy();
+		wp( 'option', 'delete', 'axle_review_settings' );
+		editPost( original, '12 dollars', '13 dollars' );
+		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+
+		const plan = php( `$p = AryanX\\Axle\\Review\\Plugin::instance()->changes()->plan( get_post( ${ copy } ), get_post( ${ original } ) ); echo wp_json_encode( array_column( $p['conflicts'], 'id' ) );` );
+		expect( JSON.parse( plan ) ).toEqual( [ 'block:0' ] );
+
+		wp( 'axle-review', 'change', 'publish', String( copy ), '--keep-live=block:0', '--user=admin' );
+		const after = post( original ).content;
+		expect( after ).toContain( '13 dollars' );
+		expect( after ).toContain( '30 day' );
 	} );
 
 	test( 'each action checks the post it touches', async () => {

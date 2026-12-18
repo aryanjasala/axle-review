@@ -381,6 +381,11 @@ final class LinksPage implements Service {
 		}
 		echo '</form>';
 
+		/**
+		 * Fires at the end of the Review links view, before the pause button.
+		 */
+		do_action( 'axle_review_links_view_after' );
+
 		$this->pause_form();
 	}
 

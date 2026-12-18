@@ -85,7 +85,22 @@ final class ChangeRoutes implements Service {
 				'args'                => array(
 					'post'      => $post,
 					'overwrite' => $overwrite,
+					'resolve'   => array(
+						'type'    => 'object',
+						'default' => array(),
+					),
 				),
+			)
+		);
+
+		register_rest_route(
+			GuestRoutes::NS,
+			'/changes/plan',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'plan' ),
+				'permission_callback' => array( $this, 'can_publish' ),
+				'args'                => array( 'post' => $post ),
 			)
 		);
 
@@ -212,7 +227,7 @@ final class ChangeRoutes implements Service {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function publish( $request ) {
-		$result = $this->changes->publish( (int) $request->get_param( 'post' ), get_current_user_id(), (bool) $request->get_param( 'overwrite' ) );
+		$result = $this->changes->publish( (int) $request->get_param( 'post' ), get_current_user_id(), (bool) $request->get_param( 'overwrite' ), self::choices( $request->get_param( 'resolve' ) ) );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -221,6 +236,47 @@ final class ChangeRoutes implements Service {
 		$result['url']     = (string) get_permalink( $result['original'] );
 
 		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * What publishing would keep from edits made to the live page, and what both sides changed.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function plan( $request ) {
+		$copy     = get_post( (int) $request->get_param( 'post' ) );
+		$original = $copy instanceof \WP_Post ? get_post( Changes::original_of( (int) $copy->ID ) ) : null;
+		if ( ! $copy instanceof \WP_Post || ! $original instanceof \WP_Post || ! current_user_can( 'edit_post', (int) $original->ID ) ) {
+			return new \WP_Error( 'axle_review_change_missing', __( 'This is not a working copy of a live post.', 'axle-review' ), array( 'status' => 404 ) );
+		}
+
+		$plan = $this->changes->plan( $copy, $original );
+
+		return rest_ensure_response(
+			array(
+				'legacy'    => $plan['legacy'],
+				'kept'      => $plan['kept'],
+				'conflicts' => $plan['conflicts'],
+			)
+		);
+	}
+
+	/**
+	 * The choices from a request: conflict id => live or copy.
+	 *
+	 * @param mixed $raw Request value.
+	 * @return array<string, string>
+	 */
+	private static function choices( $raw ): array {
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $id => $choice ) {
+			if ( is_string( $choice ) && in_array( $choice, array( 'live', 'copy' ), true ) ) {
+				$out[ sanitize_text_field( (string) $id ) ] = $choice;
+			}
+		}
+
+		return $out;
 	}
 
 	/**
