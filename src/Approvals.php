@@ -67,6 +67,7 @@ final class Approvals implements Service {
 		add_action( 'added_post_meta', array( $this, 'meta_changed' ), 10, 3 );
 		add_action( 'updated_post_meta', array( $this, 'meta_changed' ), 10, 3 );
 		add_action( 'deleted_post_meta', array( $this, 'meta_changed' ), 10, 3 );
+		add_action( 'set_object_terms', array( $this, 'terms_changed' ), 10, 1 );
 	}
 
 	/**
@@ -199,7 +200,8 @@ final class Approvals implements Service {
 	}
 
 	/**
-	 * Rechecks when the featured image changes, which a post save does not carry.
+	 * Rechecks when the featured image or a covered custom field changes,
+	 * which a post save does not carry (the editor saves custom fields after the post).
 	 *
 	 * @param int|string $meta_id Meta ID.
 	 * @param int|string $post_id Post ID.
@@ -207,10 +209,22 @@ final class Approvals implements Service {
 	 */
 	public function meta_changed( $meta_id, $post_id, $key ): void {
 		unset( $meta_id );
-		if ( '_thumbnail_id' !== $key ) {
+		$post = get_post( (int) $post_id );
+		if ( ! $post instanceof \WP_Post || wp_is_post_revision( $post ) ) {
 			return;
 		}
 
+		if ( '_thumbnail_id' === $key || in_array( (string) $key, Fingerprint::field_keys( $post ), true ) ) {
+			$this->recheck( $post );
+		}
+	}
+
+	/**
+	 * Rechecks when the terms of a post change after the save.
+	 *
+	 * @param int|string $post_id Post ID.
+	 */
+	public function terms_changed( $post_id ): void {
 		$post = get_post( (int) $post_id );
 		if ( $post instanceof \WP_Post && ! wp_is_post_revision( $post ) ) {
 			$this->recheck( $post );
@@ -242,7 +256,7 @@ final class Approvals implements Service {
 		$current = Fingerprint::of( $post );
 		foreach ( $approved as $link ) {
 			$old   = Fingerprint::decode( (string) $link['decision_snapshot'] );
-			$same  = $old && hash_equals( (string) $old['hash'], (string) $current['hash'] );
+			$same  = Fingerprint::same( $old, $current );
 			$stale = '' !== $link['outdated_at'];
 
 			if ( $same && $stale ) {
@@ -278,7 +292,7 @@ final class Approvals implements Service {
 		$current  = $current ? $current : Fingerprint::of( $post );
 		$decision = (string) $link['decision'];
 		$old      = '' === $decision ? null : Fingerprint::decode( (string) $link['decision_snapshot'] );
-		$edited   = '' !== $decision && ( ! $old || ! hash_equals( (string) $old['hash'], (string) $current['hash'] ) );
+		$edited   = '' !== $decision && ! Fingerprint::same( $old, $current );
 		$changes  = $edited && $old ? self::describe( Fingerprint::compare( $old, $current ), (int) $post->ID, $old ) : null;
 
 		return array(
@@ -453,7 +467,7 @@ final class Approvals implements Service {
 
 			++$approved;
 			$old = Fingerprint::decode( (string) $link['decision_snapshot'] );
-			if ( ! $old || ! hash_equals( (string) $old['hash'], (string) $current['hash'] ) ) {
+			if ( ! Fingerprint::same( $old, $current ) ) {
 				++$outdated;
 			}
 		}

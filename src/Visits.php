@@ -83,7 +83,7 @@ final class Visits {
 			$live   = false;
 		}
 
-		if ( ! $last || ! hash_equals( (string) $last['hash'], (string) $current['hash'] ) ) {
+		if ( ! Fingerprint::same( $last, $current ) ) {
 			$stored                    = $current;
 			$stored['revision']        = Fingerprint::matching_revision( $post );
 			$columns['visit_snapshot'] = Fingerprint::encode( $stored );
