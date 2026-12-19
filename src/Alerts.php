@@ -315,12 +315,10 @@ final class Alerts implements Service {
 			)
 		);
 		foreach ( (array) $guest as $note ) {
-			if ( $note instanceof \WP_Comment ) {
-				$items[ (int) $note->comment_ID ] = array(
-					'kind' => 'guest_note',
-					'note' => $note,
-				);
-			}
+			$items[ (int) $note->comment_ID ] = array(
+				'kind' => 'guest_note',
+				'note' => $note,
+			);
 		}
 
 		$threads = get_comments(
@@ -345,7 +343,7 @@ final class Alerts implements Service {
 				)
 			);
 			foreach ( (array) $replies as $note ) {
-				if ( $note instanceof \WP_Comment && '' !== trim( (string) $note->comment_content ) ) {
+				if ( '' !== trim( (string) $note->comment_content ) ) {
 					$items[ (int) $note->comment_ID ] = array(
 						'kind' => 'reply',
 						'note' => $note,
@@ -365,7 +363,7 @@ final class Alerts implements Service {
 				)
 			);
 			foreach ( (array) $mentions as $note ) {
-				if ( $note instanceof \WP_Comment && (int) $note->user_id !== $user_id && in_array( $user_id, Notes::mentioned( (string) $note->comment_content ), true ) ) {
+				if ( (int) $note->user_id !== $user_id && in_array( $user_id, Notes::mentioned( (string) $note->comment_content ), true ) ) {
 					$items[ (int) $note->comment_ID ] = array(
 						'kind' => 'mention',
 						'note' => $note,

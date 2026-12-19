@@ -529,10 +529,6 @@ final class GuestRoutes implements Service {
 		$items = array();
 		$seen  = false;
 		foreach ( (array) $threads as $thread ) {
-			if ( ! $thread instanceof \WP_Comment ) {
-				continue;
-			}
-
 			if ( Notes::is_decision( $thread ) ) {
 				continue;
 			}
