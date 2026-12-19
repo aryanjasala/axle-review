@@ -311,9 +311,6 @@ final class Attacher implements Service {
 
 		$fresh = array();
 		foreach ( (array) $notes as $note ) {
-			if ( ! $note instanceof \WP_Comment ) {
-				continue;
-			}
 			$since = (int) get_comment_meta( (int) $note->comment_ID, self::PENDING_KEY, true );
 			if ( $since && $since < time() - DAY_IN_SECONDS ) {
 				delete_comment_meta( (int) $note->comment_ID, self::PENDING_KEY );

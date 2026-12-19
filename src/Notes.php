@@ -792,7 +792,7 @@ final class Notes {
 			)
 		);
 
-		return array_values( array_filter( (array) $notes, static fn( $note ) => $note instanceof \WP_Comment ) );
+		return array_values( $notes );
 	}
 
 	/**
@@ -813,7 +813,7 @@ final class Notes {
 			)
 		);
 
-		return array_values( array_filter( (array) $replies, static fn( $note ) => $note instanceof \WP_Comment ) );
+		return array_values( $replies );
 	}
 
 	/**
