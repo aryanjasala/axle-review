@@ -4,6 +4,8 @@
  * Filter axleReview.inboxColumns ( columns ): the column keys to show, from
  * note, author, post, block, age, replies and status. Read once the page has
  * loaded, so scripts that load later can hook in. The note column always stays.
+ *
+ * @param {Object} hooks wp.hooks, when WordPress loaded it.
  */
 ( function ( hooks ) {
 	'use strict';
@@ -11,7 +13,7 @@
 	const ALL = [ 'note', 'author', 'post', 'block', 'age', 'replies', 'status' ];
 
 	function apply() {
-		const table = document.querySelector( '.axr-inbox .wp-list-table' );
+		const table = document.querySelector( '.axle-rv-inbox .wp-list-table' );
 		if ( ! table || ! hooks ) {
 			return;
 		}
@@ -28,7 +30,7 @@
 
 	window.axleReviewInbox = { apply };
 
-	const live = document.querySelector( '.axr-live' );
+	const live = document.querySelector( '.axle-rv-live' );
 	if ( live && window.wp && window.wp.a11y ) {
 		window.wp.a11y.speak( live.textContent.replace( /\s+/g, ' ' ).trim(), 'assertive' );
 	}

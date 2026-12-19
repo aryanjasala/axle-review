@@ -56,7 +56,7 @@ final class Settings {
 	}
 
 	/**
-	 * Defaults.
+	 * The value of each setting the site has not saved.
 	 *
 	 * @return array
 	 */

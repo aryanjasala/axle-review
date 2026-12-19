@@ -2,9 +2,9 @@
 Contributors: aryanjasala
 Tags: notes, review, draft, preview, feedback
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,8 +18,9 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 
 **Review links:**
 
-* Create links from the "Share for review" panel in the editor, under a draft in the posts list, with WP-CLI or with an ability.
+* Create links from the "Share for review" panel in the editor, under a draft in the posts list, or with WP-CLI.
 * Expiry from one hour to 30 days, a view limit (open once, a few times, or unlimited), an optional password, and an optional email lock ("Only this person can open it"): the reviewer gets a one-time code at that address, so a forwarded link is no use to anyone else.
+* A review-by date: the link shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder the day before.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
 * The link is shown once. Only a hash of it is stored.
@@ -31,7 +32,12 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * Links stop when a post is published, so the most common job, changing a live page, used to get no review. Choose "Ask for review of a change" on a published post and you get a working copy: a draft that points to the live page.
 * Share the copy with a review link like any draft. Reviewers see it with changes marked from the live page, and the publish gate waits for approvals and open notes.
 * "Publish the change" puts it live in one click. The page keeps its address, comments and categories, takes the copy's content, custom fields and featured image, and the copy's notes move over. The version that was live is kept, and "Undo that change" brings it back.
-* If someone edited the live page after the copy was made, publishing asks first. It works from WP-CLI and with abilities too.
+* If someone edited the live page after the copy was made, publishing keeps those edits where the copy did not touch the same part, and asks only where both changed the same block, title or field. You choose which version to keep for each. It works from WP-CLI too.
+
+**Launches and history:**
+
+* One link for drafts that go out together: a launch address opens a page listing every draft and where it stands. Each draft keeps its own notes and approval, and the publish gate holds all of them until the whole launch is approved.
+* After a post goes live, compare what went live with what was approved, block by block. It works even when revisions are off.
 
 **Reviewing:**
 
@@ -44,7 +50,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 **Sign-off that notices later edits:**
 
 * The editor panel and the posts list show the review state: "2 of 3 approved" or "Changes requested by Priya", with each decision, name and time.
-* Each approval remembers the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. A note on a block does not count as an edit.
+* Each approval remembers the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. A note on a block, or on selected text, does not count as an edit.
 * Ask again with one click. The reviewer gets a new link, by email when the link has an address, and sees only what changed since they answered.
 * Every answer is also a Note on the post, so it shows in Dashboard > Notes.
 
@@ -78,7 +84,7 @@ Reviewers leave a name, a note, an answer with a comment, and sometimes an email
 
 = For developers =
 
-Every default, limit and message has a filter, and every event fires an action. The editor and the review page have JavaScript hooks too. Abilities let an AI agent read notes, leave notes on blocks, check whether a post is ready to publish and read the review state. No ability can approve for a reviewer. The full list is in [the reference](https://github.com/aryanjasala/axle-review/blob/main/docs/REFERENCE.md).
+Every default, limit and message has a filter, and every event fires an action. The editor and the review page have JavaScript hooks too. Read-only abilities let an AI agent read notes and check whether a post is ready to publish. No ability changes anything, and none can approve for a reviewer. The full list is in [the reference](https://github.com/aryanjasala/axle-review/blob/main/docs/REFERENCE.md).
 
 == External services ==
 
@@ -96,7 +102,7 @@ Review pages send `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, no
 
 = What can a reviewer see? =
 
-The draft as your theme renders it, their own notes and the replies to them. Not other drafts, not your editors' own notes, not other reviewers' email addresses. A review page has no admin bar, and blocks that list posts only list public ones. If the draft shows other private data through a block, such as a list of users, reviewers see that too, so check before sharing.
+The draft as your theme renders it, their own notes and the replies to them. They cannot see other drafts, your editors' own notes or other reviewers' email addresses. A review page has no admin bar, and blocks that list posts only list public ones. If the draft shows other private data through a block, such as a list of users, reviewers see that too, so check before sharing.
 
 = What if an editor deletes the block a note was on? =
 
@@ -108,7 +114,7 @@ No. WordPress still emails the post author about notes made in the editor and, o
 
 = What happens to an approval when someone edits the post? =
 
-It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
+It stays, and it says "Edited since approval" with the blocks that changed, in the editor panel and on Dashboard > Notes > Review links. A changed slug, publish date, category or tag, page template, SEO title or SEO description counts too. Adding a note, on a block or on selected text, is not an edit. If you turn on approvals in the publish gate, an approval of an older version does not count unless you choose that it should. Put the post back as it was and the approval is fresh again.
 
 = Why does Ask again change the link? =
 
@@ -144,16 +150,26 @@ Yes, per site. A network admin can pause review links on every site at once from
 
 == Screenshots ==
 
-1. The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link made in a dialog.
+1. The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog.
 2. A reviewer leaving a note on a block of the draft.
 3. Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments.
 4. The editor before publishing, with the gate holding back a post that has open notes.
-5. Dashboard > Notes > Review links: every link on the site, with the pause button.
+5. Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button.
 6. Settings > Writing > Review: the publish gate, link defaults and Slack.
 7. The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code".
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
 
 == Changelog ==
+
+= 1.3.1 =
+* Fix: say when a review link could not be copied
+* Fix: tell editors when review links or changes fail to load
+
+= 1.3.0 =
+* New: a review-by date with one reminder
+* Fix: approvals, live page edits and reviewer lockouts
+* Fix: meet WordPress.org guidelines
+* Fix: match WordPress core layout on every screen size
 
 = 1.2.0 =
 * Fix: add a nonce to the review link forms and keep notices to the plugin's screens

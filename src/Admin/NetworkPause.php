@@ -67,7 +67,7 @@ final class NetworkPause implements Service {
 	 */
 	public function render(): void {
 		$paused = (bool) get_site_option( Settings::NETWORK_PAUSE );
-		echo '<div class="wrap axle-ui axr-network">';
+		echo '<div class="wrap axle-ui axle-rv-network">';
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Review Links', 'axle-review' ) . '</h1>';
 		if ( $paused ) {
 			echo '<span class="axle-status"><span class="axle-badge axle-badge--warning">' . esc_html__( 'Paused', 'axle-review' ) . '</span></span>';
@@ -84,15 +84,15 @@ final class NetworkPause implements Service {
 		if ( $paused ) {
 			submit_button( __( 'Resume links on every site', 'axle-review' ), 'secondary', 'submit', false );
 		} else {
-			echo '<p class="axr-confirm-after">';
+			echo '<p class="axle-rv-confirm-after">';
 			submit_button(
 				__( 'Pause links on every site', 'axle-review' ),
 				'secondary axle-button--danger',
 				'submit',
 				false,
 				array(
-					'data-axr-confirm'       => __( 'Pause review links on every site of the network? Nobody can open one until you resume them. You can undo this with "Resume links on every site".', 'axle-review' ),
-					'data-axr-confirm-label' => __( 'Pause links on every site', 'axle-review' ),
+					'data-axle-rv-confirm'       => __( 'Pause review links on every site of the network? Nobody can open one until you resume them. You can undo this with "Resume links on every site".', 'axle-review' ),
+					'data-axle-rv-confirm-label' => __( 'Pause links on every site', 'axle-review' ),
 				)
 			);
 			echo '</p>';

@@ -1,7 +1,7 @@
 // Regenerates .wordpress-org/screenshot-N.png (readme.txt "== Screenshots ==" and README.md).
 // Run on demand: npm run screenshots
 const fs = require( 'fs' );
-const { test, expect, wp, openEditor } = require( './utils' );
+const { test, expect, wp, wpEval, openEditor } = require( './utils' );
 const { STORAGE_STATE } = require( './utils/config' );
 const { prepareSite, shot } = require( './utils/media' );
 const { seedReview, unseedReview, seedWorkingCopy } = require( './seed' );
@@ -14,7 +14,7 @@ async function openSharePanel( page ) {
 			window.wp.data.dispatch( 'core/editor' ).toggleEditorPanelOpened( 'axle-review/axle-review-share' );
 		}
 	} );
-	await expect( page.locator( '.axr-share .axr-link' ).first() ).toBeVisible();
+	await expect( page.locator( '.axle-rv-share .axle-rv-link' ).first() ).toBeVisible();
 }
 
 test.describe( 'Screenshots', () => {
@@ -41,11 +41,12 @@ test.describe( 'Screenshots', () => {
 		await page.getByRole( 'button', { name: 'Create a review link' } ).click();
 		const dialog = page.getByRole( 'dialog', { name: 'Create a review link' } );
 		await dialog.getByLabel( 'Label' ).fill( 'Agency' );
+		await dialog.getByLabel( 'Review by (optional)' ).fill( wpEval( 'echo wp_date( "Y-m-d", time() + 3 * DAY_IN_SECONDS );' ) );
 		await dialog.getByRole( 'button', { name: 'More options' } ).click();
 		await dialog.getByLabel( 'Opens' ).selectOption( '1' );
 		await dialog.getByRole( 'button', { name: 'Create link' } ).click();
-		await expect( page.locator( '.axr-new-url' ) ).toBeVisible();
-		await page.locator( '.axr-share' ).evaluate( ( panel ) => panel.scrollIntoView() );
+		await expect( page.locator( '.axle-rv-new-url' ) ).toBeVisible();
+		await page.locator( '.axle-rv-share' ).evaluate( ( panel ) => panel.scrollIntoView() );
 		await shot( page, 1 );
 	} );
 
@@ -54,7 +55,7 @@ test.describe( 'Screenshots', () => {
 		const tab = await reviewer.newPage();
 		await tab.goto( seeded.agency.url );
 		await tab.getByRole( 'button', { name: 'Leave a note' } ).click();
-		const block = tab.locator( '[data-axr-block="2"]' );
+		const block = tab.locator( '[data-axle-rv-block="2"]' );
 		await block.scrollIntoViewIfNeeded();
 		await block.click();
 		const dialog = tab.getByRole( 'dialog', { name: 'Leave a note' } );
@@ -67,7 +68,7 @@ test.describe( 'Screenshots', () => {
 
 	test( '3: Dashboard > Notes', async () => {
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes' );
-		await expect( page.locator( '.axr-inbox tbody tr' ) ).toHaveCount( 3 );
+		await expect( page.locator( '.axle-rv-inbox tbody tr' ) ).toHaveCount( 3 );
 		await shot( page, 3 );
 	} );
 
@@ -75,15 +76,18 @@ test.describe( 'Screenshots', () => {
 		wp( 'option', 'update', 'axle_review_settings', '{"gate_enabled":true}', '--format=json' );
 		await openEditor( page, seeded.menu );
 		await page.getByRole( 'button', { name: 'Publish', exact: true } ).first().click();
-		await expect( page.locator( '.axr-gate-panel .axr-override' ) ).toBeVisible();
-		await page.locator( '.axr-gate-panel' ).getByLabel( 'Reason to publish with open notes' ).fill( 'Legal confirmed the shipping terms by phone.' );
+		await expect( page.locator( '.axle-rv-gate-panel .axle-rv-override' ) ).toBeVisible();
+		await page.locator( '.axle-rv-gate-panel' ).getByLabel( 'Reason to publish with open notes' ).fill( 'Legal confirmed the shipping terms by phone.' );
 		await shot( page, 4 );
 		wp( 'option', 'delete', 'axle_review_settings' );
 	} );
 
 	test( '5: Dashboard > Notes > Review links', async () => {
+		// Legal has two days left; the founder's review is overdue and was never opened.
+		wp( 'db', 'query', "UPDATE wp_axle_review_links SET review_by = DATE_ADD( UTC_TIMESTAMP(), INTERVAL 2 DAY ) WHERE label = 'Legal review'" );
+		wp( 'db', 'query', "UPDATE wp_axle_review_links SET review_by = DATE_SUB( UTC_TIMESTAMP(), INTERVAL 5 HOUR ) WHERE label = 'Founder' AND decision = ''" );
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
-		await expect( page.locator( '.axr-links tbody tr' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-rv-links tbody tr' ).first() ).toBeVisible();
 		await shot( page, 5 );
 	} );
 
@@ -102,8 +106,8 @@ test.describe( 'Screenshots', () => {
 		wp( 'option', 'update', 'axle_review_settings', '{"gate_enabled":false}', '--format=json' );
 		await openEditor( page, copy.copy );
 		await openSharePanel( page );
-		await expect( page.locator( '.axr-change__publish' ) ).toBeVisible();
-		await page.locator( '.axr-share' ).evaluate( ( panel ) => panel.scrollIntoView() );
+		await expect( page.locator( '.axle-rv-change__publish' ) ).toBeVisible();
+		await page.locator( '.axle-rv-share' ).evaluate( ( panel ) => panel.scrollIntoView() );
 		await shot( page, 8 );
 		wp( 'option', 'delete', 'axle_review_settings' );
 	} );

@@ -41,7 +41,7 @@ final class NotesCommand {
 	private Attacher $attacher;
 
 	/**
-	 * Abilities, which hold the add-note logic.
+	 * Abilities, which read a thread with its block and history.
 	 *
 	 * @var Abilities
 	 */
@@ -197,6 +197,9 @@ final class NotesCommand {
 	 * [--reply-to=<id>]
 	 * : Reply to this thread instead.
 	 *
+	 * [--mentions=<ids>]
+	 * : User IDs to mention, separated by commas (WordPress 7.1 and later). Only users who can edit the post are mentioned.
+	 *
 	 * [--porcelain]
 	 * : Print only the note ID.
 	 *
@@ -221,8 +224,11 @@ final class NotesCommand {
 		if ( isset( $assoc_args['reply-to'] ) ) {
 			$input['reply_to'] = (int) $assoc_args['reply-to'];
 		}
+		if ( isset( $assoc_args['mentions'] ) ) {
+			$input['mentions'] = array_filter( array_map( 'absint', explode( ',', (string) $assoc_args['mentions'] ) ) );
+		}
 
-		$result = $this->abilities->add_note( $input );
+		$result = $this->notes->add_on_block( $input, get_current_user_id() );
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}

@@ -47,6 +47,10 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 - **Publish gate** (off by default): a post with open notes cannot be published or scheduled. Optionally it also needs a number of approvals, and ignores approvals given to an older version. Editors can publish anyway with a reason, which is logged on the post
 - **Alerts**: instant email, an hourly or daily digest, or nothing, per user, for reviewer notes and replies to your notes. Optional Slack webhook
 - **Abilities** so an AI agent can read notes, leave notes on blocks, check publish readiness and read the review state (agents can never approve for a reviewer); **WP-CLI** for everything; **privacy** export and erase; a **Site Health** check that spots page caches serving review pages
+- **Approvals that cover what ships**: an approval also notices a changed slug, scheduled date, terms, SEO title and description, page template and registered custom fields, not only the blocks
+- **Keep live edits when a reviewed change goes live**: publishing merges block by block against what the page was when the copy was made, keeps a typo fixed on the live page meanwhile, and asks only where both sides changed the same part
+- **One link for a whole launch**: one address lists every draft of a launch, each with its own notes and approval, and the publish gate holds all of them until the whole launch is approved
+- **What went live next to what was approved**: after publishing, compare each approval with the text that went live, block by block, even when revisions are off
 
 ## Install
 
@@ -91,16 +95,20 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link"><br><sub>The "Share for review" panel in the editor: the review state, links with their views and notes, and a new link</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-1.png" alt="The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog"><br><sub>The "Share for review" panel in the editor: the review state, links with their views, notes and review-by dates, and a new link made in a dialog</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-2.png" alt="A reviewer leaving a note on a block of the draft"><br><sub>A reviewer leaving a note on a block of the draft</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Dashboard > Notes: every open note, with reply, resolve and reopen"><br><sub>Dashboard > Notes: every open note, with reply, resolve and reopen</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-3.png" alt="Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments"><br><sub>Dashboard > Notes: every open note, with reply, resolve and reopen, and the views and filters laid out like Comments</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-4.png" alt="The editor before publishing, with the gate holding back a post that has open notes"><br><sub>The editor before publishing, with the gate holding back a post that has open notes</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with the pause button</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-5.png" alt="Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button"><br><sub>Dashboard > Notes > Review links: every link on the site, with overdue reviews and the pause button</sub></td>
     <td width="50%" valign="top"><img src=".wordpress-org/screenshot-6.png" alt="Settings > Writing > Review: the publish gate, link defaults and Slack"><br><sub>Settings > Writing > Review: the publish gate, link defaults and Slack</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-7.png" alt="The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code""><br><sub>The page a reviewer sees after asking for a code: WordPress's own login screen, with the code field and "Send a new code"</sub></td>
+    <td width="50%" valign="top"><img src=".wordpress-org/screenshot-8.png" alt="A working copy of a live page in the editor: share it, then "Publish the change" when it is approved"><br><sub>A working copy of a live page in the editor: share it, then "Publish the change" when it is approved</sub></td>
   </tr>
 </table>
 
@@ -108,7 +116,7 @@ wp axle-review change publish 57 --user=maria     # after approval; undo with: w
 
 | Doc | What it covers |
 | --- | --- |
-| [Reference](docs/REFERENCE.md) | Links, the review page, review of a change to a live page, sign-off and what changed since a visit, how reviewer notes become core Notes, the inbox, the gate, alerts, hooks, abilities, REST, WP-CLI, data and privacy |
+| [Reference](docs/REFERENCE.md) | Links, the review page, review of a change to a live page and the edits made to it meanwhile, launches, what went live next to what was approved, sign-off and what changed since a visit, how reviewer notes become core Notes, the inbox, the gate, alerts, hooks, abilities, REST, WP-CLI, data and privacy |
 | [Development](docs/DEVELOPMENT.md) | Local setup, commands and tests |
 | [Contributing](docs/CONTRIBUTING.md) | Pull requests, required checks and PR titles |
 | [Releasing](docs/RELEASING.md) | How merged pull requests become releases |
@@ -165,18 +173,19 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-read-only-mode/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Read-Only Mode](https://github.com/aryanjasala/axle-read-only-mode) | Read-only mode for WordPress during migrations and deploys |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-block-restore/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Block Restore](https://github.com/aryanjasala/axle-block-restore) | Restore a single block from an old revision, not the whole post |
 | <img src="https://raw.githubusercontent.com/aryanjasala/activity-log-with-undo/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Activity Log with Undo](https://github.com/aryanjasala/activity-log-with-undo) | An activity log where every change you can reverse has an Undo button |
-| <img src="https://raw.githubusercontent.com/aryanjasala/agent-governance/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Agent Governance](https://github.com/aryanjasala/agent-governance) | Hold risky AI agent calls for approval, preview what they change, and roll back a session |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-agent-approvals/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Agent Approvals](https://github.com/aryanjasala/axle-agent-approvals) | Hold risky AI agent calls for approval, preview what they change, and roll back a session |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-ai-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle AI Guard](https://github.com/aryanjasala/axle-ai-guard) | See and control every AI call your plugins make: cost, data sent, budgets and a kill switch |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-config-sync/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Config Sync](https://github.com/aryanjasala/axle-config-sync) | Keep settings in git, diff them against the live site, apply with a preview and undo |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-leftovers/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Leftovers](https://github.com/aryanjasala/axle-leftovers) | Find what deleted plugins and themes left behind, see who owns it and why, and clean it up with undo |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-license-tracker/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle License Tracker](https://github.com/aryanjasala/axle-license-tracker) | See which premium plugins are licensed, which lapsed and stopped getting updates, and what renews when |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
-| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, see the diff, reset them, send them to Git, move them to another site or lock them |
+| <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, merge a theme update into them, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/user-session-manager/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [User Session Manager](https://github.com/aryanjasala/user-session-manager) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 

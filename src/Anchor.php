@@ -87,8 +87,8 @@ final class Anchor {
 	}
 
 	/**
-	 * Adds the path and hash to every block's attributes as axrPath and
-	 * axrHash, for the review render.
+	 * Adds the path and hash to every block's attributes as axleRvPath and
+	 * axleRvHash, for the review render.
 	 *
 	 * @param array  $blocks Parsed blocks.
 	 * @param string $prefix Path of the parent.
@@ -103,8 +103,8 @@ final class Anchor {
 
 			$path                          = '' === $prefix ? (string) $index : $prefix . '.' . $index;
 			$attrs                         = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-			$attrs['axrPath']              = $path;
-			$attrs['axrHash']              = self::hash( $block );
+			$attrs['axleRvPath']           = $path;
+			$attrs['axleRvHash']           = self::hash( $block );
 			$blocks[ $key ]['attrs']       = $attrs;
 			$blocks[ $key ]['innerBlocks'] = self::mark( (array) ( $block['innerBlocks'] ?? array() ), $path );
 			++$index;
@@ -271,6 +271,43 @@ final class Anchor {
 	public static function add_note_id( array $blocks, string $path, int $note_id, string $shape ): ?array {
 		$parts = array_map( 'intval', explode( '.', $path ) );
 		return self::add_at( $blocks, $parts, $note_id, $shape );
+	}
+
+	/**
+	 * Changes the block at a path.
+	 *
+	 * @param array    $blocks Parsed blocks.
+	 * @param string   $path   Path such as "2.0".
+	 * @param callable $change Gets the block, returns the new block.
+	 * @return array|null The blocks, or null when no block has that path.
+	 */
+	public static function update_at( array $blocks, string $path, callable $change ): ?array {
+		$parts = array_map( 'intval', explode( '.', $path ) );
+		$want  = (int) array_shift( $parts );
+		$index = 0;
+
+		foreach ( $blocks as $key => $block ) {
+			if ( ! is_array( $block ) || empty( $block['blockName'] ) ) {
+				continue;
+			}
+			if ( $index++ !== $want ) {
+				continue;
+			}
+
+			if ( $parts ) {
+				$inner = self::update_at( (array) ( $block['innerBlocks'] ?? array() ), implode( '.', $parts ), $change );
+				if ( null === $inner ) {
+					return null;
+				}
+				$blocks[ $key ]['innerBlocks'] = $inner;
+				return $blocks;
+			}
+
+			$blocks[ $key ] = (array) $change( $block );
+			return $blocks;
+		}
+
+		return null;
 	}
 
 	/**

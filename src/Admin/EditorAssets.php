@@ -58,6 +58,7 @@ final class EditorAssets implements Service {
 				'inboxUrl'    => Inbox::url(),
 				'linksUrl'    => LinksPage::url(),
 				'poll'        => self::poll_seconds(),
+				'today'       => wp_date( 'Y-m-d' ),
 			)
 		);
 	}

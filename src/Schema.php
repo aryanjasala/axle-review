@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const DB_VERSION        = '2';
+	public const DB_VERSION        = '4';
 	public const DB_VERSION_OPTION = 'axle_review_db_version';
 	public const PRUNE_HOOK        = 'axle_review_prune';
+	public const REMIND_HOOK       = 'axle_review_reminders';
 	public const DIGEST_HOOKS      = array(
 		'hourly' => 'axle_review_digest_hourly',
 		'daily'  => 'axle_review_digest_daily',
@@ -34,6 +35,16 @@ final class Schema {
 	public static function links_table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'axle_review_links';
+	}
+
+	/**
+	 * The launches table name.
+	 *
+	 * @return string
+	 */
+	public static function launches_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'axle_review_launches';
 	}
 
 	/**
@@ -92,6 +103,7 @@ final class Schema {
 	 */
 	public static function clear_schedules(): void {
 		wp_clear_scheduled_hook( self::PRUNE_HOOK );
+		wp_clear_scheduled_hook( self::REMIND_HOOK );
 		foreach ( self::DIGEST_HOOKS as $hook ) {
 			wp_clear_scheduled_hook( $hook );
 		}
@@ -125,6 +137,10 @@ final class Schema {
 	public static function schedule(): void {
 		if ( ! wp_next_scheduled( self::PRUNE_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::PRUNE_HOOK );
+		}
+
+		if ( ! wp_next_scheduled( self::REMIND_HOOK ) ) {
+			wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'hourly', self::REMIND_HOOK );
 		}
 
 		foreach ( self::DIGEST_HOOKS as $frequency => $hook ) {
@@ -177,6 +193,22 @@ final class Schema {
 		$events  = self::events_table();
 
 		dbDelta(
+			'CREATE TABLE ' . self::launches_table() . " (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				name varchar(191) NOT NULL default '',
+				token_hash char(64) NOT NULL default '',
+				members longtext NULL,
+				created_by bigint(20) unsigned NOT NULL default 0,
+				created_at datetime NOT NULL default '0000-00-00 00:00:00',
+				expires_at datetime NULL,
+				revoked_at datetime NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token_hash (token_hash),
+				KEY created_by (created_by)
+			) {$charset};"
+		);
+
+		dbDelta(
 			"CREATE TABLE {$links} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				post_id bigint(20) unsigned NOT NULL default 0,
@@ -206,12 +238,15 @@ final class Schema {
 				seen_at datetime NULL,
 				visit_snapshot longtext NULL,
 				visit_at datetime NULL,
+				review_by datetime NULL,
+				reminded_at datetime NULL,
 				PRIMARY KEY  (id),
 				UNIQUE KEY token_hash (token_hash),
 				KEY post_id (post_id),
 				KEY post_decision (post_id,decision),
 				KEY created_by (created_by),
-				KEY email (email)
+				KEY email (email),
+				KEY review_by (review_by)
 			) {$charset};"
 		);
 
@@ -239,7 +274,7 @@ final class Schema {
 	public static function tables_exist(): bool {
 		global $wpdb;
 
-		foreach ( array( self::links_table(), self::events_table() ) as $table ) {
+		foreach ( array( self::links_table(), self::events_table(), self::launches_table() ) as $table ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Checks the plugin's own table, for Site Health.
 			if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
 				return false;

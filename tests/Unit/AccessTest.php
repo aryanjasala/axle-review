@@ -210,8 +210,8 @@ final class AccessTest extends ReviewTestCase {
 		$this->transients['axle_review_code_7'] = $stored;
 
 		$this->access->check_code( $link, '000000' );
-		$this->assertLessThanOrEqual( 120, $this->transient_ttl['axle_review_code_7'] );
-		$this->assertGreaterThan( 100, $this->transient_ttl['axle_review_code_7'] );
+		$this->assertSame( $stored, $this->transients['axle_review_code_7'], 'A wrong try leaves the codes as they are.' );
+		$this->assertSame( 10 * MINUTE_IN_SECONDS, $this->transient_ttl['axle_review_code_7'] );
 	}
 
 	public function test_a_forwarded_link_cannot_lock_the_real_reviewer_out(): void {
@@ -260,14 +260,78 @@ final class AccessTest extends ReviewTestCase {
 		$this->assertSame( 'editor@example.com', $this->mail[0]['to'] );
 	}
 
-	public function test_five_wrong_tries_drop_the_code_so_a_new_one_is_needed(): void {
+	public function test_a_guesser_cannot_drop_the_reviewers_codes_or_use_up_their_sends(): void {
 		$link = $this->link( array( 'email' => 'legal@example.com' ) );
-		$this->access->send_code( $link );
-		$this->assertTrue( Access::has_live_code( 7 ) );
 
+		// Someone with the forwarded link asks for codes until refused, then guesses until locked.
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertTrue( $this->access->send_code( $link ) );
+		}
+		$this->assertSame( 'axle_review_too_many_codes', $this->access->send_code( $link )->get_error_code() );
 		for ( $i = 0; $i < 5; $i++ ) {
 			$this->access->check_code( $link, '000000' );
 		}
-		$this->assertFalse( Access::has_live_code( 7 ) );
+		$this->assertSame( 'axle_review_locked', $this->access->check_code( $link, '000000' )->get_error_code() );
+
+		// The reviewer, from their own address: the newest code they got still works, and they can ask for another.
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.4';
+		$this->assertTrue( Access::has_live_code( 7 ) );
+		$this->assertTrue( $this->access->send_code( $link ) );
+		$to_reviewer = array_keys( array_filter( $this->mail, static fn( $mail ) => 'legal@example.com' === $mail['to'] ) );
+		$this->assertCount( 6, $to_reviewer );
+		$this->assertTrue( $this->access->check_code( $link, $this->code_from_mail( (int) end( $to_reviewer ) ) ) );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
+
+	public function test_sends_from_many_addresses_still_stop_at_the_link_ceiling(): void {
+		$link = $this->link( array( 'email' => 'legal@example.com' ) );
+		for ( $i = 1; $i <= 20; $i++ ) {
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.' . $i;
+			$this->assertTrue( $this->access->send_code( $link ) );
+		}
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.99';
+		$this->assertSame( 'axle_review_too_many_codes', $this->access->send_code( $link )->get_error_code() );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
+
+	public function test_failures_on_one_link_do_not_lock_the_same_address_out_of_another(): void {
+		Functions\when( 'wp_check_password' )->justReturn( false );
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.4';
+		$first = $this->link( array( 'password_hash' => 'hashed:open' ) );
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->access->check_password( $first, 'nope' );
+		}
+
+		$this->assertTrue( $this->access->locked( 7 ) );
+		$this->assertFalse( $this->access->locked( 8 ), 'Reviewers behind one office or CDN address are not all locked out.' );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
+
+	public function test_the_client_address_comes_from_a_trusted_proxy_only(): void {
+		$_SERVER['REMOTE_ADDR']          = '10.0.0.5';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.4, 10.0.0.7';
+
+		// No trusted proxies by default: the forwarded header is ignored.
+		$this->assertSame( '10.0.0.5', Events::client_ip() );
+
+		Filters\expectApplied( 'axle_review_trusted_proxies' )->andReturn( array( '10.0.0.0/8' ) );
+		$this->assertSame( '198.51.100.4', Events::client_ip(), 'The first address from the right that is not a trusted proxy.' );
+
+		// A visitor cannot pick an address by sending the header straight to the site.
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		$this->assertSame( '203.0.113.9', Events::client_ip() );
+
+		Filters\expectApplied( 'axle_review_client_ip' )->andReturn( '192.0.2.1' );
+		$this->assertSame( '192.0.2.1', Events::client_ip() );
+		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_X_FORWARDED_FOR'] );
+	}
+
+	public function test_the_lockout_and_the_send_limit_are_filtered(): void {
+		Filters\expectApplied( 'axle_review_lockout_duration' )->andReturn( 5 * MINUTE_IN_SECONDS );
+		$this->assertSame( 5 * MINUTE_IN_SECONDS, Access::lockout() );
+
+		Filters\expectApplied( 'axle_review_code_send_limit' )->andReturn( 2 );
+		$this->assertSame( 2, Access::send_limit() );
 	}
 }

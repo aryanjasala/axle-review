@@ -63,6 +63,11 @@ abstract class ReviewTestCase extends TestCase {
 		$this->transient_ttl = array();
 		$this->comment_meta = array();
 
+		Functions\when( 'sanitize_title' )->alias( static fn( $title ) => trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( (string) $title ) ), '-' ) );
+		Functions\when( 'get_object_taxonomies' )->justReturn( array() );
+		Functions\when( 'wp_get_object_terms' )->justReturn( array() );
+		Functions\when( 'get_registered_meta_keys' )->justReturn( array() );
+		Functions\when( 'maybe_serialize' )->alias( static fn( $value ) => serialize( $value ) );
 		Functions\when( 'wp_salt' )->justReturn( 'test-salt' );
 		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
 		Functions\when( 'sanitize_text_field' )->alias( static fn( $text ) => trim( strip_tags( (string) $text ) ) );

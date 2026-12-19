@@ -23,6 +23,7 @@ final class Gate implements Service {
 
 	public const ERROR_CODE      = 'axle_review_unresolved_notes';
 	public const ERROR_APPROVALS = 'axle_review_approvals_missing';
+	public const ERROR_LAUNCH    = 'axle_review_launch_waiting';
 
 	/**
 	 * Settings.
@@ -46,16 +47,25 @@ final class Gate implements Service {
 	private ?Approvals $approvals;
 
 	/**
+	 * Launches.
+	 *
+	 * @var Launches|null
+	 */
+	private ?Launches $launches;
+
+	/**
 	 * Sets up the gate.
 	 *
 	 * @param Settings       $settings  Settings.
 	 * @param Notes          $notes     Notes.
 	 * @param Approvals|null $approvals Approvals.
+	 * @param Launches|null  $launches  Launches.
 	 */
-	public function __construct( Settings $settings, Notes $notes, ?Approvals $approvals = null ) {
+	public function __construct( Settings $settings, Notes $notes, ?Approvals $approvals = null, ?Launches $launches = null ) {
 		$this->settings  = $settings;
 		$this->notes     = $notes;
 		$this->approvals = $approvals;
+		$this->launches  = $launches;
 	}
 
 	/**
@@ -140,19 +150,21 @@ final class Gate implements Service {
 	 * Whether publishing a post is held back, and why.
 	 *
 	 * @param \WP_Post $post Post.
-	 * @return array{enabled: bool, blocks: bool, notes: \WP_Comment[], open: int, approvals: array|null}
+	 * @return array{enabled: bool, blocks: bool, notes: \WP_Comment[], open: int, approvals: array|null, launch: array|null}
 	 */
 	public function readiness( \WP_Post $post ): array {
 		$enabled   = $this->enabled_for( $post );
 		$notes     = $this->blocking( $post );
 		$approvals = $enabled ? $this->approvals_missing( $post ) : null;
+		$launch    = $enabled && $this->launches ? $this->launches->holding( $post ) : null;
 
 		return array(
 			'enabled'   => $enabled,
-			'blocks'    => $enabled && ( count( $notes ) > 0 || null !== $approvals ),
+			'blocks'    => $enabled && ( count( $notes ) > 0 || null !== $approvals || null !== $launch ),
 			'notes'     => $notes,
 			'open'      => $this->notes->unresolved_count( (int) $post->ID ),
 			'approvals' => $approvals,
+			'launch'    => $launch,
 		);
 	}
 
@@ -170,6 +182,34 @@ final class Gate implements Service {
 		$count = $this->approvals->gate_count( $post );
 
 		return $count['met'] ? null : $count;
+	}
+
+	/**
+	 * The message shown when a launch that is not fully approved holds back a post.
+	 *
+	 * @param array    $launch launch, ready and total from Launches::holding().
+	 * @param \WP_Post $post   Post.
+	 * @return string
+	 */
+	public static function launch_message( array $launch, \WP_Post $post ): string {
+		$message = sprintf(
+			/* translators: 1: launch name, 2: posts approved, 3: posts in the launch. */
+			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved.', 'axle-review' ),
+			(string) $launch['launch']['name'],
+			(int) $launch['ready'],
+			(int) $launch['total']
+		);
+
+		/**
+		 * Filters the message shown when a launch holds back a post.
+		 *
+		 * @param string   $message Message.
+		 * @param array    $launch  launch, ready and total.
+		 * @param \WP_Post $post    The post.
+		 */
+		$filtered = (string) apply_filters( 'axle_review_gate_launch_message', $message, $launch, $post );
+
+		return '' !== trim( $filtered ) ? $filtered : $message;
 	}
 
 	/**
@@ -282,12 +322,37 @@ final class Gate implements Service {
 
 		$blocking  = $this->blocking( $post );
 		$approvals = $this->approvals_missing( self::candidate( $post, $incoming ) );
-		if ( ! $blocking && ! $approvals ) {
+		$launch    = $this->launches ? $this->launches->holding( $post ) : null;
+		if ( ! $blocking && ! $approvals && ! $launch ) {
 			return null;
 		}
 
 		if ( $this->has_override( (int) $post->ID ) ) {
 			return null;
+		}
+
+		if ( ! $blocking && ! $approvals && $launch ) {
+			/**
+			 * Fires when a launch that is not fully approved held back one of its posts.
+			 *
+			 * @param \WP_Post $post   The post.
+			 * @param array    $launch launch, ready and total.
+			 * @param string   $to     The status it was moving to.
+			 */
+			do_action( 'axle_review_gate_launch_blocked', $post, $launch, $to );
+
+			return new \WP_Error(
+				self::ERROR_LAUNCH,
+				self::launch_message( $launch, $post ),
+				array(
+					'status' => 409,
+					'launch' => array(
+						'id'    => (int) $launch['launch']['id'],
+						'ready' => (int) $launch['ready'],
+						'total' => (int) $launch['total'],
+					),
+				)
+			);
 		}
 
 		if ( ! $blocking ) {
@@ -373,24 +438,52 @@ final class Gate implements Service {
 
 		$data['post_status'] = in_array( $post->post_status, array( 'auto-draft', 'inherit' ), true ) ? 'draft' : $post->post_status;
 		if ( get_current_user_id() ) {
-			set_transient( 'axle_review_gate_notice_' . get_current_user_id(), $error->get_error_message(), MINUTE_IN_SECONDS );
+			set_transient(
+				'axle_review_gate_notice_' . get_current_user_id(),
+				array(
+					'message' => $error->get_error_message(),
+					'post'    => $post_id,
+				),
+				MINUTE_IN_SECONDS
+			);
 		}
 
 		return $data;
 	}
 
 	/**
-	 * Tells a classic-editor user why the post was not published.
+	 * Tells a classic-editor, Quick Edit or Bulk Edit user why the post was not published.
 	 */
 	public function notice(): void {
-		$key     = 'axle_review_gate_notice_' . get_current_user_id();
-		$message = get_transient( $key );
-		if ( ! is_string( $message ) || '' === $message ) {
+		self::held_notice( 'axle_review_gate_notice_' . get_current_user_id(), 'axle-rv-gate-notice' );
+	}
+
+	/**
+	 * Prints a "not published" notice saved by a save that was held back, on
+	 * the screen that save came from only: the post's edit screen, or the list
+	 * of its post type for Quick Edit and Bulk Edit. On any other screen it
+	 * waits, and it expires a minute after the save.
+	 *
+	 * @param string $key       Transient: an array with the message and the post ID.
+	 * @param string $css_class Extra class for the notice.
+	 */
+	public static function held_notice( string $key, string $css_class = '' ): void {
+		$held = get_transient( $key );
+		if ( ! is_array( $held ) || '' === (string) ( $held['message'] ?? '' ) ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$post   = get_post( (int) ( $held['post'] ?? 0 ) );
+		if ( ! $screen || ! $post || (string) $screen->post_type !== $post->post_type ) {
+			return;
+		}
+		if ( 'edit' !== $screen->base && ( 'post' !== $screen->base || Request::int( 'post' ) !== (int) $post->ID ) ) {
 			return;
 		}
 
 		delete_transient( $key );
-		printf( '<div class="notice notice-error axr-gate-notice is-dismissible"><p>%s</p></div>', esc_html( $message ) );
+		printf( '<div class="notice notice-error is-dismissible %1$s"><p>%2$s</p></div>', esc_attr( $css_class ), esc_html( (string) $held['message'] ) );
 	}
 
 	/**

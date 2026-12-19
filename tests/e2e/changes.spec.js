@@ -55,7 +55,7 @@ test.describe( 'Review a change to a live page', () => {
 		wp( 'post', 'update', String( copy ), '--post_status=publish' );
 		expect( post( copy ).status ).toBe( 'draft' );
 
-		const client = await appPasswordClient( 'admin', 'axr-copy' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-copy' );
 		const refused = await client.call( 'POST', `/wp/v2/pages/${ copy }`, { status: 'publish' } );
 		expect( refused.status ).toBe( 409 );
 		expect( refused.body.code ).toBe( 'axle_review_change_use_merge' );
@@ -69,10 +69,10 @@ test.describe( 'Review a change to a live page', () => {
 		const { context, page } = await guest( browser );
 		await page.goto( link.url );
 		await expect( page.getByRole( 'heading', { name: 'Pricing' } ).first() ).toBeVisible();
-		await expect( page.locator( '#axr-changes' ) ).toContainText( '1 change from the live page' );
-		await expect( page.locator( '.axr-changed' ) ).toHaveCount( 1 );
-		await page.locator( '.axr-before__toggle' ).click();
-		await expect( page.locator( '.axr-before' ) ).toContainText( '12 dollars' );
+		await expect( page.locator( '#axle-rv-changes' ) ).toContainText( '1 change from the live page' );
+		await expect( page.locator( '.axle-rv-changed' ) ).toHaveCount( 1 );
+		await page.locator( '.axle-rv-before__toggle' ).click();
+		await expect( page.locator( '.axle-rv-before' ) ).toContainText( '12 dollars' );
 		await expect( page.getByText( '15 dollars' ) ).toBeVisible();
 		await context.close();
 		expect( copy ).toBeGreaterThan( 0 );
@@ -85,7 +85,9 @@ test.describe( 'Review a change to a live page', () => {
 		const permalink = php( `echo get_permalink( ${ original } );` );
 
 		// Things that belong to the live page and must survive.
-		php( `wp_insert_comment( array( 'comment_post_ID' => ${ original }, 'comment_content' => 'Great page', 'comment_author' => 'Visitor', 'comment_approved' => 1 ) ); wp_set_object_terms( ${ original }, array( 'Plans' ), 'category' ); update_post_meta( ${ original }, 'price_label', 'from 12' ); update_post_meta( ${ original }, '_thumbnail_id', 0 ); delete_post_meta( ${ original }, '_thumbnail_id' );` );
+		php( `wp_insert_comment( array( 'comment_post_ID' => ${ original }, 'comment_content' => 'Great page', 'comment_author' => 'Visitor', 'comment_approved' => 1 ) ); wp_set_object_terms( ${ original }, array( 'Plans' ), 'category' ); update_post_meta( ${ original }, '_thumbnail_id', 0 ); delete_post_meta( ${ original }, '_thumbnail_id' );` );
+		// A custom field the live page already had when the copy was made (so the copy has it too).
+		php( `update_post_meta( ${ original }, 'price_label', 'from 12' ); update_post_meta( ${ copy }, 'price_label', 'from 12' ); update_post_meta( ${ copy }, AryanX\\Axle\\Review\\Changes::META_BASE_FIELDS, wp_slash( wp_json_encode( AryanX\\Axle\\Review\\Changes::meta_hashes( ${ original } ) ) ) );` );
 		// The copy changed a custom field and left a note from a reviewer.
 		php( `update_post_meta( ${ copy }, 'price_label', 'from 15' );` );
 		const reviewer = await guestNote( browser, link.url, { text: 'Is 15 final?', name: 'Priya', path: '2' } );
@@ -139,21 +141,51 @@ test.describe( 'Review a change to a live page', () => {
 		expect( post( original ).content ).toContain( '15 dollars' );
 	} );
 
-	test( 'an edit to the live page after the copy was made asks before it is replaced', async () => {
+	test( 'a part both sides changed asks before it is replaced', async () => {
 		const { original, copy } = seedWorkingCopy();
 		wp( 'option', 'delete', 'axle_review_settings' );
-		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+		editPost( original, '12 dollars', '13 dollars' );
 
-		await expect( async () => wp( 'axle-review', 'change', 'publish', String( copy ) ) ).rejects.toThrow( /edited after this copy was made/ );
-		expect( post( original ).content ).toContain( '30 day' );
+		await expect( async () => wp( 'axle-review', 'change', 'publish', String( copy ) ) ).rejects.toThrow( /same parts/ );
+		expect( post( original ).content ).toContain( '13 dollars' );
 		wp( 'axle-review', 'change', 'publish', String( copy ), '--overwrite', '--user=admin' );
-		expect( post( original ).content ).toContain( '14 day' );
+		expect( post( original ).content ).toContain( '15 dollars' );
 
 		// Undo also asks when the live page was edited since.
 		editPost( original, '15 dollars', '16 dollars' );
 		await expect( async () => wp( 'axle-review', 'change', 'undo', String( original ) ) ).rejects.toThrow( /edited after the change went live/ );
 		wp( 'axle-review', 'change', 'undo', String( original ), '--overwrite', '--user=admin' );
-		expect( post( original ).content ).toContain( '12 dollars' );
+		expect( post( original ).content ).toContain( '13 dollars' );
+	} );
+
+	test( 'an edit only the live page made is kept when the change goes live', async () => {
+		const { original, copy } = seedWorkingCopy();
+		wp( 'option', 'delete', 'axle_review_settings' );
+		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+
+		const plan = wp( 'axle-review', 'change', 'plan', String( copy ), '--user=admin' );
+		expect( plan ).toContain( '1 live edits would be kept' );
+
+		wp( 'axle-review', 'change', 'publish', String( copy ), '--user=admin' );
+		const after = post( original ).content;
+		expect( after ).toContain( '15 dollars' );
+		expect( after ).toContain( '30 day' );
+		expect( after ).not.toContain( '14 day' );
+	} );
+
+	test( 'a part both sides changed can keep the live version', async () => {
+		const { original, copy } = seedWorkingCopy();
+		wp( 'option', 'delete', 'axle_review_settings' );
+		editPost( original, '12 dollars', '13 dollars' );
+		editPost( original, 'Every plan has a 14 day trial.', 'Every plan has a 30 day trial.' );
+
+		const plan = php( `$p = AryanX\\Axle\\Review\\Plugin::instance()->changes()->plan( get_post( ${ copy } ), get_post( ${ original } ) ); echo wp_json_encode( array_column( $p['conflicts'], 'id' ) );` );
+		expect( JSON.parse( plan ) ).toEqual( [ 'block:0' ] );
+
+		wp( 'axle-review', 'change', 'publish', String( copy ), '--keep-live=block:0', '--user=admin' );
+		const after = post( original ).content;
+		expect( after ).toContain( '13 dollars' );
+		expect( after ).toContain( '30 day' );
 	} );
 
 	test( 'each action checks the post it touches', async () => {
@@ -170,7 +202,7 @@ test.describe( 'Review a change to a live page', () => {
 		expect( php( `wp_set_current_user( 1 ); echo AryanX\\Axle\\Review\\Changes::can_publish( ${ copy } ) ? 'yes' : 'no';` ) ).toBe( 'yes' );
 
 		// And over REST, as that author.
-		const client = await appPasswordClient( 'arjun', 'axr-arjun' );
+		const client = await appPasswordClient( 'arjun', 'axle-rv-arjun' );
 		const refused = await client.call( 'POST', '/axle-review/v1/changes/publish', { post: copy } );
 		expect( refused.status ).toBe( 403 );
 		const state = await client.call( 'GET', `/axle-review/v1/changes?post=${ copy }` );
@@ -180,28 +212,18 @@ test.describe( 'Review a change to a live page', () => {
 		await client.dispose();
 	} );
 
-	test( 'the abilities request, publish, discard and undo a change', async () => {
+	test( 'no ability changes a live page, and WP-CLI discards a change', async () => {
 		const { post: live } = seedLivePost();
-		const client = await appPasswordClient( 'admin', 'axr-abilities' );
-		const run = ( name, input ) => client.call( 'POST', `/wp-abilities/v1/abilities/axle-review/${ name }/run`, { input } );
-
-		const made = await run( 'request-change-review', { post: live } );
-		expect( made.status ).toBe( 200 );
-		const copy = made.body.copy;
-		// Destructive and idempotent abilities run with DELETE.
-		const discard = ( id ) => client.call( 'DELETE', `/wp-abilities/v1/abilities/axle-review/discard-change/run?input[post]=${ id }` );
-		const discarded = await discard( copy );
-		expect( discarded.body.discarded ).toBe( true );
-		expect( post( copy ) ).toBeNull();
-		expect( ( await discard( copy ) ).body.discarded ).toBe( false );
-
-		const again = await run( 'request-change-review', { post: live } );
-		editPost( again.body.copy, '12 dollars', '19 dollars' );
-		expect( ( await run( 'publish-change', { post: again.body.copy } ) ).body.original ).toBe( live );
-		expect( post( live ).content ).toContain( '19 dollars' );
-		expect( ( await run( 'undo-change', { post: live } ) ).body.undone ).toBe( true );
-		expect( post( live ).content ).toContain( '12 dollars' );
+		const client = await appPasswordClient( 'admin', 'axle-rv-abilities' );
+		const listing = await client.call( 'GET', '/wp-abilities/v1/abilities?per_page=100' );
+		const names = listing.body.filter( ( item ) => item.name.startsWith( 'axle-review/' ) ).map( ( item ) => item.name );
+		expect( names.filter( ( name ) => /change/.test( name ) ) ).toEqual( [] );
 		await client.dispose();
+
+		const copy = Number( wp( 'axle-review', 'change', 'request', String( live ), '--porcelain', '--user=admin' ) );
+		wp( 'axle-review', 'change', 'discard', String( copy ), '--user=admin' );
+		expect( post( copy ) ).toBeNull();
+		expect( post( live ).status ).toBe( 'publish' );
 	} );
 
 	test( 'the editor asks for review of a change, publishes it and keeps the page address', async ( { page } ) => {
@@ -271,7 +293,7 @@ test.describe( 'Round 3 fixes', () => {
 		pending.length = 0;
 		await openEditor( page, s.menu );
 		await openSharePanel( page );
-		await expect( page.locator( '.axr-link' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-rv-link' ).first() ).toBeVisible();
 		await page.clock.runFor( 65_000 );
 		await page.waitForTimeout( 500 );
 		expect( pending.length ).toBeGreaterThanOrEqual( 3 );
@@ -288,9 +310,9 @@ test.describe( 'Round 3 fixes', () => {
 		const s = await seedReview();
 		await openEditor( page, s.menu );
 		await openSharePanel( page );
-		const meta = page.locator( '.axr-link__meta' ).first();
+		const meta = page.locator( '.axle-rv-link__meta' ).first();
 		await expect( meta ).toContainText( /expires in \d+ days?/ );
-		await expect( page.locator( '.axr-share' ) ).not.toContainText( 'Just now' );
+		await expect( page.locator( '.axle-rv-share' ) ).not.toContainText( 'Just now' );
 	} );
 
 	test( 'a second code request does not kill the first, and a forwarded link cannot lock the reviewer out', async ( { browser } ) => {
@@ -336,7 +358,7 @@ test.describe( 'Round 3 fixes', () => {
 		const draft = Number( wp( 'post', 'create', '--post_title=Legal', `--post_content=${ blocks() }`, '--post_status=draft', '--post_author=1', '--porcelain' ) );
 		const locked = createLink( draft, [ '--email=legal@example.com', '--label=Legal review' ] );
 		const { context, page } = await guest( browser );
-		await page.goto( `${ locked.path }&axr_sent=1` );
+		await page.goto( `${ locked.path }&axle_rv_sent=1` );
 		for ( let i = 0; i < 5; i++ ) {
 			await page.getByLabel( 'Code' ).fill( '000000' );
 			await page.getByRole( 'button', { name: 'Open the page' } ).click();

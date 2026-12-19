@@ -83,14 +83,14 @@ final class PostColumns implements Service {
 		$out     = array();
 		foreach ( $columns as $key => $label ) {
 			if ( 'date' === $key ) {
-				$out['axr_notes']  = __( 'Notes', 'axle-review' );
-				$out['axr_review'] = __( 'Review', 'axle-review' );
+				$out['axle_rv_notes']  = __( 'Notes', 'axle-review' );
+				$out['axle_rv_review'] = __( 'Review', 'axle-review' );
 			}
 			$out[ $key ] = $label;
 		}
-		if ( ! isset( $out['axr_notes'] ) ) {
-			$out['axr_notes']  = __( 'Notes', 'axle-review' );
-			$out['axr_review'] = __( 'Review', 'axle-review' );
+		if ( ! isset( $out['axle_rv_notes'] ) ) {
+			$out['axle_rv_notes']  = __( 'Notes', 'axle-review' );
+			$out['axle_rv_review'] = __( 'Review', 'axle-review' );
 		}
 
 		return $out;
@@ -103,12 +103,12 @@ final class PostColumns implements Service {
 	 * @param int    $post_id Post ID.
 	 */
 	public function column( $column, $post_id ): void {
-		if ( 'axr_review' === $column ) {
+		if ( 'axle_rv_review' === $column ) {
 			$this->review_column( (int) $post_id );
 			return;
 		}
 
-		if ( 'axr_notes' !== $column ) {
+		if ( 'axle_rv_notes' !== $column ) {
 			return;
 		}
 
@@ -120,7 +120,7 @@ final class PostColumns implements Service {
 		}
 
 		printf(
-			'<a href="%1$s" class="axr-count">%2$s</a>',
+			'<a href="%1$s" class="axle-rv-count">%2$s</a>',
 			esc_url( Inbox::url( array( 'post_id' => (int) $post_id ) ) ),
 			/* translators: %d: number of open notes. */
 			esc_html( sprintf( _n( '%d open', '%d open', $count, 'axle-review' ), $count ) )
@@ -174,9 +174,9 @@ final class PostColumns implements Service {
 			return $actions;
 		}
 
-		$actions['axr_share'] = sprintf(
+		$actions['axle_rv_share'] = sprintf(
 			'<a href="%1$s">%2$s</a>',
-			esc_url( LinksPage::url( array( 'post_id' => (int) $post->ID ) ) . '#axr-new' ),
+			esc_url( LinksPage::url( array( 'post_id' => (int) $post->ID ) ) . '#axle-rv-new' ),
 			esc_html__( 'Share for review', 'axle-review' )
 		);
 

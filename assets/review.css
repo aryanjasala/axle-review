@@ -2,7 +2,7 @@
  * Axle Review: what a reviewer sees on a review page.
  *
  * Two parts. "The page" marks blocks inside the theme's own content and makes
- * room for the bar. "The review interface" is everything inside #axr-root: the
+ * room for the bar. "The review interface" is everything inside #axle-rv-root: the
  * bar, the note form, the notes sidebar and the approve dialog. It is drawn
  * like WordPress's own Notes in the editor (the same greys, blue, corner radii
  * and sizes), and it starts from the browser's defaults, so theme styles for
@@ -11,50 +11,50 @@
 
 /* ---------------------------------------------------------------- The page */
 
-html.axr-reviewing {
-	margin-top: calc(var(--axr-admin-height, 0px) + var(--axr-top, 32px)) !important;
-	scroll-padding-top: calc(var(--axr-admin, 0px) + var(--axr-top, 32px) + 16px);
+html.axle-rv-reviewing {
+	margin-top: calc(var(--axle-rv-admin-height, 0px) + var(--axle-rv-top, 32px)) !important;
+	scroll-padding-top: calc(var(--axle-rv-admin, 0px) + var(--axle-rv-top, 32px) + 16px);
 }
 
 /* The notes sidebar sits beside the page on wide screens, not over it. */
 @media (min-width: 960px) {
-	html.axr-panel-open {
+	html.axle-rv-panel-open {
 		margin-inline-end: 320px !important;
 		overflow-x: clip;
 	}
 }
 
-body.axr-noting .axr-block {
+body.axle-rv-noting .axle-rv-block {
 	cursor: pointer;
 }
 
-body.axr-noting .axr-block:hover,
-body.axr-noting .axr-block:focus,
-.axr-block--active.axr-block--active {
+body.axle-rv-noting .axle-rv-block:hover,
+body.axle-rv-noting .axle-rv-block:focus,
+.axle-rv-block--active.axle-rv-block--active {
 	outline: 2px solid #3858e9;
 	outline-offset: 4px;
 	border-radius: 2px;
 }
 
-.axr-has-note {
+.axle-rv-has-note {
 	background-color: rgba(56, 88, 233, 0.08);
 	box-shadow: 0 0 0 4px rgba(56, 88, 233, 0.08);
 	border-radius: 2px;
 }
 
 /* Blocks that changed since the reviewer's last visit. */
-.axr-changed {
+.axle-rv-changed {
 	outline: 2px solid #3858e9;
 	outline-offset: 4px;
 	border-radius: 2px;
 }
 
-.axr-changed--new {
+.axle-rv-changed--new {
 	outline-style: dashed;
 }
 
-.axr-changed::before {
-	content: attr(data-axr-mark);
+.axle-rv-changed::before {
+	content: attr(data-axle-rv-mark);
 	position: absolute;
 	top: -15px;
 	inset-inline-start: -6px;
@@ -69,7 +69,7 @@ body.axr-noting .axr-block:focus,
 }
 
 /* "Show previous text", placed in the content after a changed block. */
-.axr-before.axr-before {
+.axle-rv-before.axle-rv-before {
 	margin: 12px 0;
 	color: #1e1e1e;
 	font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
@@ -77,7 +77,7 @@ body.axr-noting .axr-block:focus,
 	text-transform: none;
 }
 
-.axr-before .axr-before__toggle.axr-button {
+.axle-rv-before .axle-rv-before__toggle.axle-rv-button {
 	all: unset;
 	box-sizing: border-box;
 	display: inline-flex;
@@ -92,17 +92,17 @@ body.axr-noting .axr-block:focus,
 	cursor: pointer;
 }
 
-.axr-before .axr-before__toggle.axr-button:hover {
+.axle-rv-before .axle-rv-before__toggle.axle-rv-button:hover {
 	color: #2145e6;
 	box-shadow: inset 0 0 0 1px #2145e6;
 }
 
-.axr-before .axr-before__toggle.axr-button:focus-visible {
+.axle-rv-before .axle-rv-before__toggle.axle-rv-button:focus-visible {
 	outline: 2px solid #3858e9;
 	outline-offset: 2px;
 }
 
-.axr-before .axr-before__text {
+.axle-rv-before .axle-rv-before__text {
 	display: block;
 	margin-top: 8px;
 	padding: 8px 12px;
@@ -113,17 +113,17 @@ body.axr-noting .axr-block:focus,
 	text-decoration: line-through;
 }
 
-.axr-before .axr-before__text[hidden] {
+.axle-rv-before .axle-rv-before__text[hidden] {
 	display: none;
 }
 
 @media print {
-	html.axr-reviewing {
+	html.axle-rv-reviewing {
 		margin: 0 !important;
 	}
 
-	#axr-root,
-	.axr-before {
+	#axle-rv-root,
+	.axle-rv-before {
 		display: none !important;
 	}
 }
@@ -131,27 +131,27 @@ body.axr-noting .axr-block:focus,
 /* ---------------------------------------------------- The review interface */
 
 /* Not the icon shapes: their outline is itself a style, and reverting it would empty them. */
-#axr-root,
-#axr-root *:not(path),
-#axr-root *::before,
-#axr-root *::after {
+#axle-rv-root,
+#axle-rv-root *:not(path),
+#axle-rv-root *::before,
+#axle-rv-root *::after {
 	all: revert;
 	box-sizing: border-box;
 }
 
-#axr-root {
-	--axr-ink: #1e1e1e;
-	--axr-muted: #595959;
-	--axr-line: #ddd;
-	--axr-field: #949494;
-	--axr-paper: #fff;
-	--axr-card: #f0f0f0;
-	--axr-accent: #3858e9;
-	--axr-accent-dark: #2145e6;
-	--axr-bar: #1d2327;
-	--axr-bar-ink: #f0f0f1;
-	--axr-shadow: 0 2px 3px rgba(0, 0, 0, 0.05), 0 4px 5px rgba(0, 0, 0, 0.04), 0 12px 12px rgba(0, 0, 0, 0.03), 0 16px 16px rgba(0, 0, 0, 0.02);
-	color: var(--axr-ink);
+#axle-rv-root {
+	--axle-rv-ink: #1e1e1e;
+	--axle-rv-muted: #595959;
+	--axle-rv-line: #ddd;
+	--axle-rv-field: #949494;
+	--axle-rv-paper: #fff;
+	--axle-rv-card: #f0f0f0;
+	--axle-rv-accent: #3858e9;
+	--axle-rv-accent-dark: #2145e6;
+	--axle-rv-bar: #1d2327;
+	--axle-rv-bar-ink: #f0f0f1;
+	--axle-rv-shadow: 0 2px 3px rgba(0, 0, 0, 0.05), 0 4px 5px rgba(0, 0, 0, 0.04), 0 12px 12px rgba(0, 0, 0, 0.03), 0 16px 16px rgba(0, 0, 0, 0.02);
+	color: var(--axle-rv-ink);
 	color-scheme: light;
 	font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 	letter-spacing: normal;
@@ -160,7 +160,7 @@ body.axr-noting .axr-block:focus,
 	-webkit-text-size-adjust: 100%;
 }
 
-#axr-root .axr-icon {
+#axle-rv-root .axle-rv-icon {
 	display: block;
 	flex: none;
 	width: 24px;
@@ -168,7 +168,7 @@ body.axr-noting .axr-block:focus,
 	fill: currentColor;
 }
 
-#axr-root .axr-sr {
+#axle-rv-root .axle-rv-sr {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -181,7 +181,7 @@ body.axr-noting .axr-block:focus,
 }
 
 /* Buttons: the outlined one is the default, as in WordPress. */
-#axr-root .axr-button {
+#axle-rv-root .axle-rv-button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -189,11 +189,11 @@ body.axr-noting .axr-block:focus,
 	height: 40px;
 	margin: 0;
 	padding: 0 16px;
-	color: var(--axr-accent);
+	color: var(--axle-rv-accent);
 	background: transparent;
 	border: 1px solid transparent;
 	border-radius: 2px;
-	box-shadow: inset 0 0 0 1px var(--axr-accent);
+	box-shadow: inset 0 0 0 1px var(--axle-rv-accent);
 	font: inherit;
 	font-weight: 500;
 	line-height: 1;
@@ -204,80 +204,80 @@ body.axr-noting .axr-block:focus,
 	appearance: none;
 }
 
-#axr-root .axr-button:hover {
-	color: var(--axr-accent-dark);
-	box-shadow: inset 0 0 0 1px var(--axr-accent-dark);
+#axle-rv-root .axle-rv-button:hover {
+	color: var(--axle-rv-accent-dark);
+	box-shadow: inset 0 0 0 1px var(--axle-rv-accent-dark);
 }
 
-#axr-root .axr-button--primary {
+#axle-rv-root .axle-rv-button--primary {
 	color: #fff;
-	background: var(--axr-accent);
+	background: var(--axle-rv-accent);
 	box-shadow: none;
 }
 
-#axr-root .axr-button--primary:hover {
+#axle-rv-root .axle-rv-button--primary:hover {
 	color: #fff;
-	background: var(--axr-accent-dark);
+	background: var(--axle-rv-accent-dark);
 	box-shadow: none;
 }
 
-#axr-root .axr-button--tertiary,
-#axr-root .axr-button--tertiary:hover {
+#axle-rv-root .axle-rv-button--tertiary,
+#axle-rv-root .axle-rv-button--tertiary:hover {
 	box-shadow: none;
 }
 
-#axr-root .axr-button--tertiary:hover {
+#axle-rv-root .axle-rv-button--tertiary:hover {
 	background: rgba(56, 88, 233, 0.08);
 }
 
-#axr-root .axr-button--compact {
+#axle-rv-root .axle-rv-button--compact {
 	height: 32px;
 	padding: 0 12px;
 }
 
-#axr-root .axr-button--icon {
+#axle-rv-root .axle-rv-button--icon {
 	width: 32px;
 	height: 32px;
 	padding: 0;
-	color: var(--axr-ink);
+	color: var(--axle-rv-ink);
 }
 
-#axr-root .axr-button--icon:hover {
-	color: var(--axr-accent);
+#axle-rv-root .axle-rv-button--icon:hover {
+	color: var(--axle-rv-accent);
 	background: transparent;
 }
 
-#axr-root .axr-button:focus-visible {
-	outline: 2px solid var(--axr-accent);
+#axle-rv-root .axle-rv-button:focus-visible {
+	outline: 2px solid var(--axle-rv-accent);
 	outline-offset: 2px;
 }
 
-#axr-root .axr-button[disabled] {
+#axle-rv-root .axle-rv-button[disabled] {
 	opacity: 0.6;
 	cursor: default;
 }
 
 /* The bar: the height and colours of the WordPress admin bar. */
-#axr-root .axr-top {
+#axle-rv-root .axle-rv-top {
 	position: fixed;
-	top: var(--axr-admin, 0px);
+	top: var(--axle-rv-admin, 0px);
 	left: 0;
 	right: 0;
 	z-index: 99990;
 }
 
-#axr-root .axr-toolbar__bar {
+#axle-rv-root .axle-rv-toolbar__bar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px;
 	min-height: 32px;
 	padding: 0 12px;
-	color: var(--axr-bar-ink);
-	background: var(--axr-bar);
+	color: var(--axle-rv-bar-ink);
+	background: var(--axle-rv-bar);
 }
 
-#axr-root .axr-toolbar__title {
+#axle-rv-root .axle-rv-toolbar__title {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -286,13 +286,13 @@ body.axr-noting .axr-block:focus,
 	font-weight: 600;
 }
 
-#axr-root .axr-toolbar__title .axr-icon {
+#axle-rv-root .axle-rv-toolbar__title .axle-rv-icon {
 	width: 20px;
 	height: 20px;
 	color: #a7aaad;
 }
 
-#axr-root .axr-toolbar__who {
+#axle-rv-root .axle-rv-toolbar__who {
 	min-width: 0;
 	overflow: hidden;
 	color: #c3c4c7;
@@ -300,138 +300,138 @@ body.axr-noting .axr-block:focus,
 	white-space: nowrap;
 }
 
-#axr-root .axr-toolbar__space {
+#axle-rv-root .axle-rv-toolbar__space {
 	flex: 1;
 }
 
-#axr-root .axr-toolbar__bar .axr-button {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button {
 	height: 24px;
 	padding: 0 8px;
-	color: var(--axr-bar-ink);
+	color: var(--axle-rv-bar-ink);
 	box-shadow: none;
 	font-size: 12px;
 }
 
-#axr-root .axr-toolbar__bar .axr-button .axr-icon {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button .axle-rv-icon {
 	width: 20px;
 	height: 20px;
 	margin-inline-start: -4px;
 }
 
-#axr-root .axr-toolbar__bar .axr-button--tool:hover {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--tool:hover {
 	color: #72aee6;
 	background: #2c3338;
 }
 
-#axr-root .axr-toolbar__bar .axr-button--outline {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--outline {
 	box-shadow: inset 0 0 0 1px #8c8f94;
 }
 
-#axr-root .axr-toolbar__bar .axr-button--outline:hover {
-	box-shadow: inset 0 0 0 1px var(--axr-bar-ink);
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--outline:hover {
+	box-shadow: inset 0 0 0 1px var(--axle-rv-bar-ink);
 }
 
-#axr-root .axr-toolbar__bar .axr-button--primary {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--primary {
 	color: #fff;
-	background: var(--axr-accent);
+	background: var(--axle-rv-accent);
 }
 
-#axr-root .axr-toolbar__bar .axr-button--primary:hover {
-	background: var(--axr-accent-dark);
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--primary:hover {
+	background: var(--axle-rv-accent-dark);
 }
 
-#axr-root .axr-toolbar__bar .axr-button--answer .axr-icon {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--answer .axle-rv-icon {
 	display: none;
 }
 
-#axr-root .axr-toolbar__bar .axr-button--answer[aria-pressed="true"] .axr-icon {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--answer[aria-pressed="true"] .axle-rv-icon {
 	display: block;
 }
 
 /* On: "Stop leaving notes", the open sidebar, and the answer already given. */
-#axr-root .axr-toolbar__bar .axr-button[aria-pressed="true"],
-#axr-root .axr-toolbar__bar .axr-button[aria-expanded="true"],
-#axr-root .axr-toolbar__bar .axr-button[aria-pressed="true"]:hover,
-#axr-root .axr-toolbar__bar .axr-button[aria-expanded="true"]:hover {
-	color: var(--axr-bar);
-	background: var(--axr-bar-ink);
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button[aria-pressed="true"],
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button[aria-expanded="true"],
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button[aria-pressed="true"]:hover,
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button[aria-expanded="true"]:hover {
+	color: var(--axle-rv-bar);
+	background: var(--axle-rv-bar-ink);
 	box-shadow: none;
 }
 
-#axr-root .axr-toolbar__bar .axr-button:focus-visible {
+#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button:focus-visible {
 	outline: 2px solid #fff;
 	outline-offset: 1px;
 }
 
 /* Lines under the bar: the reviewer's answer, and why notes are off. */
-#axr-root .axr-toolbar__decision,
-#axr-root .axr-toolbar__info {
+#axle-rv-root .axle-rv-toolbar__decision,
+#axle-rv-root .axle-rv-toolbar__info {
 	margin: 0;
 	padding: 8px 12px;
-	background: var(--axr-paper);
-	border-bottom: 1px solid var(--axr-line);
-	border-inline-start: 4px solid var(--axr-accent);
+	background: var(--axle-rv-paper);
+	border-bottom: 1px solid var(--axle-rv-line);
+	border-inline-start: 4px solid var(--axle-rv-accent);
 }
 
-#axr-root .axr-toolbar__decision:empty,
-#axr-root .axr-toolbar__info:empty {
+#axle-rv-root .axle-rv-toolbar__decision:empty,
+#axle-rv-root .axle-rv-toolbar__info:empty {
 	display: none;
 }
 
-#axr-root .axr-toolbar__decision--approved {
+#axle-rv-root .axle-rv-toolbar__decision--approved {
 	border-inline-start-color: #4ab866;
 }
 
-#axr-root .axr-toolbar__decision--changes_requested,
-#axr-root .axr-toolbar__decision--edited {
+#axle-rv-root .axle-rv-toolbar__decision--changes_requested,
+#axle-rv-root .axle-rv-toolbar__decision--edited {
 	border-inline-start-color: #f0b849;
 }
 
 /* What changed since the last visit. */
-#axr-root .axr-changes {
+#axle-rv-root .axle-rv-changes {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 4px 8px;
 	padding: 8px 12px;
-	background: var(--axr-paper);
-	border-bottom: 1px solid var(--axr-line);
-	border-inline-start: 4px solid var(--axr-accent);
+	background: var(--axle-rv-paper);
+	border-bottom: 1px solid var(--axle-rv-line);
+	border-inline-start: 4px solid var(--axle-rv-accent);
 }
 
-#axr-root .axr-changes__text {
+#axle-rv-root .axle-rv-changes__text {
 	margin: 0;
 	margin-inline-end: 8px;
 	font-weight: 600;
 }
 
-#axr-root .axr-changes__close {
+#axle-rv-root .axle-rv-changes__close {
 	margin-inline-start: auto;
 }
 
-#axr-root .axr-changes__meta,
-#axr-root .axr-changes__details {
+#axle-rv-root .axle-rv-changes__meta,
+#axle-rv-root .axle-rv-changes__details {
 	flex-basis: 100%;
 	margin: 0;
-	color: var(--axr-muted);
+	color: var(--axle-rv-muted);
 }
 
-#axr-root .axr-changes__details summary {
+#axle-rv-root .axle-rv-changes__details summary {
 	cursor: pointer;
 }
 
-#axr-root .axr-changes__details summary:focus-visible {
-	outline: 2px solid var(--axr-accent);
+#axle-rv-root .axle-rv-changes__details summary:focus-visible {
+	outline: 2px solid var(--axle-rv-accent);
 	outline-offset: 2px;
 }
 
-#axr-root .axr-changes__removed {
+#axle-rv-root .axle-rv-changes__removed {
 	margin: 4px 0 0;
 	padding-inline-start: 20px;
 }
 
 /* Passing messages, like the editor's snackbar. */
-#axr-root .axr-snackbar {
+#axle-rv-root .axle-rv-snackbar {
 	position: fixed;
 	inset-inline-start: 16px;
 	bottom: 16px;
@@ -445,38 +445,38 @@ body.axr-noting .axr-block:focus,
 	backdrop-filter: blur(16px) saturate(180%);
 	border: 1px solid transparent;
 	border-radius: 4px;
-	box-shadow: var(--axr-shadow);
+	box-shadow: var(--axle-rv-shadow);
 	cursor: pointer;
 }
 
-#axr-root .axr-snackbar:empty {
+#axle-rv-root .axle-rv-snackbar:empty {
 	display: none;
 }
 
 /* Form fields. */
-#axr-root .axr-field {
+#axle-rv-root .axle-rv-field {
 	margin: 0 0 16px;
 }
 
-#axr-root .axr-label {
+#axle-rv-root .axle-rv-label {
 	display: block;
 	margin: 0 0 8px;
-	color: var(--axr-ink);
+	color: var(--axle-rv-ink);
 	font-size: 11px;
 	font-weight: 500;
 	line-height: 1.4;
 	text-transform: uppercase;
 }
 
-#axr-root .axr-input {
+#axle-rv-root .axle-rv-input {
 	display: block;
 	width: 100%;
 	min-height: 40px;
 	margin: 0;
 	padding: 0 12px;
-	color: var(--axr-ink);
-	background: var(--axr-paper);
-	border: 1px solid var(--axr-field);
+	color: var(--axle-rv-ink);
+	background: var(--axle-rv-paper);
+	border: 1px solid var(--axle-rv-field);
 	border-radius: 2px;
 	box-shadow: 0 0 0 transparent;
 	font: inherit;
@@ -485,24 +485,24 @@ body.axr-noting .axr-block:focus,
 	appearance: none;
 }
 
-#axr-root textarea.axr-input {
+#axle-rv-root textarea.axle-rv-input {
 	min-height: 80px;
 	padding: 9px 11px;
 	resize: vertical;
 }
 
-#axr-root .axr-input::placeholder {
-	color: var(--axr-muted);
+#axle-rv-root .axle-rv-input::placeholder {
+	color: var(--axle-rv-muted);
 	opacity: 1;
 }
 
-#axr-root .axr-input:focus {
-	border-color: var(--axr-accent);
-	box-shadow: 0 0 0 0.5px var(--axr-accent);
+#axle-rv-root .axle-rv-input:focus {
+	border-color: var(--axle-rv-accent);
+	box-shadow: 0 0 0 0.5px var(--axle-rv-accent);
 	outline: 2px solid transparent;
 }
 
-#axr-root .axr-trap {
+#axle-rv-root .axle-rv-trap {
 	position: absolute !important;
 	inset-inline-start: -10000px;
 	width: 1px;
@@ -511,70 +511,70 @@ body.axr-noting .axr-block:focus,
 }
 
 /* The note form, beside its block. */
-#axr-root .axr-popover {
+#axle-rv-root .axle-rv-popover {
 	position: fixed;
 	z-index: 99995;
 	width: min(340px, calc(100vw - 24px));
 	padding: 16px;
-	background: var(--axr-paper);
+	background: var(--axle-rv-paper);
 	border: 1px solid transparent;
 	border-radius: 8px;
-	box-shadow: 0 0 0 1px #ccc, var(--axr-shadow);
+	box-shadow: 0 0 0 1px #ccc, var(--axle-rv-shadow);
 }
 
-#axr-root .axr-popover__title {
+#axle-rv-root .axle-rv-popover__title {
 	margin: 0 0 16px;
 	font-size: 13px;
 	font-weight: 600;
 	line-height: 1.4;
 }
 
-#axr-root .axr-popover__form {
+#axle-rv-root .axle-rv-popover__form {
 	margin: 0;
 }
 
-#axr-root .axr-popover__quote {
+#axle-rv-root .axle-rv-popover__quote {
 	margin: 0 0 16px;
 	padding-inline-start: 12px;
-	color: var(--axr-muted);
-	border-inline-start: 2px solid var(--axr-line);
+	color: var(--axle-rv-muted);
+	border-inline-start: 2px solid var(--axle-rv-line);
 }
 
-#axr-root .axr-popover__who {
+#axle-rv-root .axle-rv-popover__who {
 	margin: 0 0 16px;
-	color: var(--axr-muted);
+	color: var(--axle-rv-muted);
 }
 
-#axr-root .axr-popover__error {
+#axle-rv-root .axle-rv-popover__error {
 	margin: 0 0 16px;
 	padding: 8px 12px;
-	color: var(--axr-ink);
+	color: var(--axle-rv-ink);
 	background: #fcf0f1;
 	border-inline-start: 4px solid #cc1818;
 }
 
-#axr-root .axr-popover__error:empty {
+#axle-rv-root .axle-rv-popover__error:empty {
 	display: none;
 }
 
-#axr-root .axr-popover__actions {
+#axle-rv-root .axle-rv-popover__actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
 	margin: 0;
 }
 
-#axr-root .axr-popover .axr-button {
+#axle-rv-root .axle-rv-popover .axle-rv-button {
 	height: 32px;
 	padding: 0 12px;
 }
 
-#axr-root .axr-popover .axr-button--icon {
+#axle-rv-root .axle-rv-popover .axle-rv-button--icon {
 	padding: 0;
 }
 
 /* Approve and Request changes: a dialog over the page. */
-#axr-root .axr-overlay {
+#axle-rv-root .axle-rv-overlay {
 	position: fixed;
 	inset: 0;
 	z-index: 100000;
@@ -585,7 +585,7 @@ body.axr-noting .axr-block:focus,
 	background: rgba(0, 0, 0, 0.35);
 }
 
-#axr-root .axr-popover--fixed {
+#axle-rv-root .axle-rv-popover--fixed {
 	position: relative;
 	width: min(400px, 100%);
 	max-height: 100%;
@@ -594,7 +594,7 @@ body.axr-noting .axr-block:focus,
 	box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08), 0 15px 27px rgba(0, 0, 0, 0.07), 0 30px 36px rgba(0, 0, 0, 0.04), 0 50px 43px rgba(0, 0, 0, 0.02);
 }
 
-#axr-root .axr-popover__head {
+#axle-rv-root .axle-rv-popover__head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -602,25 +602,25 @@ body.axr-noting .axr-block:focus,
 	margin: 0 0 20px;
 }
 
-#axr-root .axr-popover__head .axr-popover__title {
+#axle-rv-root .axle-rv-popover__head .axle-rv-popover__title {
 	margin: 0;
 	font-size: 20px;
 	line-height: 1.2;
 }
 
-#axr-root .axr-popover__head .axr-button--icon {
+#axle-rv-root .axle-rv-popover__head .axle-rv-button--icon {
 	margin-inline-end: -8px;
 }
 
-#axr-root .axr-popover--fixed .axr-popover__actions .axr-button {
+#axle-rv-root .axle-rv-popover--fixed .axle-rv-popover__actions .axle-rv-button {
 	height: 40px;
 	padding: 0 16px;
 }
 
 /* The notes sidebar. */
-#axr-root .axr-panel {
+#axle-rv-root .axle-rv-panel {
 	position: fixed;
-	top: calc(var(--axr-admin, 0px) + var(--axr-top, 32px));
+	top: calc(var(--axle-rv-admin, 0px) + var(--axle-rv-top, 32px));
 	inset-inline-end: 0;
 	bottom: 0;
 	z-index: 99989;
@@ -628,11 +628,11 @@ body.axr-noting .axr-block:focus,
 	flex-direction: column;
 	width: 320px;
 	max-width: 100vw;
-	background: var(--axr-paper);
-	border-inline-start: 1px solid var(--axr-line);
+	background: var(--axle-rv-paper);
+	border-inline-start: 1px solid var(--axle-rv-line);
 }
 
-#axr-root .axr-panel__head {
+#axle-rv-root .axle-rv-panel__head {
 	display: flex;
 	flex: none;
 	align-items: center;
@@ -640,30 +640,30 @@ body.axr-noting .axr-block:focus,
 	gap: 8px;
 	height: 48px;
 	padding-inline: 16px 8px;
-	border-bottom: 1px solid var(--axr-line);
+	border-bottom: 1px solid var(--axle-rv-line);
 }
 
-#axr-root .axr-panel__head h2 {
+#axle-rv-root .axle-rv-panel__head h2 {
 	margin: 0;
 	font-size: 13px;
 	font-weight: 600;
 	line-height: 1.4;
 }
 
-#axr-root .axr-panel__list {
+#axle-rv-root .axle-rv-panel__list {
 	flex: 1;
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding: 16px 16px 24px;
 }
 
-#axr-root .axr-panel__empty {
+#axle-rv-root .axle-rv-panel__empty {
 	margin: 0;
-	color: var(--axr-muted);
+	color: var(--axle-rv-muted);
 }
 
-#axr-root .axr-panel__threads,
-#axr-root .axr-thread__replies {
+#axle-rv-root .axle-rv-panel__threads,
+#axle-rv-root .axle-rv-thread__replies {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
@@ -672,7 +672,7 @@ body.axr-noting .axr-block:focus,
 	list-style: none;
 }
 
-#axr-root .axr-panel__separator {
+#axle-rv-root .axle-rv-panel__separator {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -683,68 +683,68 @@ body.axr-noting .axr-block:focus,
 	text-transform: uppercase;
 }
 
-#axr-root .axr-panel__separator::before,
-#axr-root .axr-panel__separator::after {
+#axle-rv-root .axle-rv-panel__separator::before,
+#axle-rv-root .axle-rv-panel__separator::after {
 	content: "";
 	flex: 1;
 	height: 1px;
-	background: var(--axr-line);
+	background: var(--axle-rv-line);
 }
 
-#axr-root .axr-thread {
+#axle-rv-root .axle-rv-thread {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
 	padding: 16px;
-	background: var(--axr-card);
-	border: 1px solid var(--axr-line);
+	background: var(--axle-rv-card);
+	border: 1px solid var(--axle-rv-line);
 	border-radius: 8px;
 }
 
-#axr-root .axr-note__head {
+#axle-rv-root .axle-rv-note__head {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
 
-#axr-root .axr-avatar {
+#axle-rv-root .axle-rv-avatar {
 	display: block;
 	flex: none;
 	width: 32px;
 	height: 32px;
 	padding: 2px;
-	background: var(--axr-paper);
-	border: 2px solid var(--axr-ring, #3858e9);
+	background: var(--axle-rv-paper);
+	border: 2px solid var(--axle-rv-ring, #3858e9);
 	border-radius: 50%;
 }
 
-#axr-root .axr-avatar--1 {
-	--axr-ring: #b42aed;
+#axle-rv-root .axle-rv-avatar--1 {
+	--axle-rv-ring: #b42aed;
 }
 
-#axr-root .axr-avatar--2 {
-	--axr-ring: #c9356e;
+#axle-rv-root .axle-rv-avatar--2 {
+	--axle-rv-ring: #c9356e;
 }
 
-#axr-root .axr-avatar--3 {
-	--axr-ring: #d1561b;
+#axle-rv-root .axle-rv-avatar--3 {
+	--axle-rv-ring: #d1561b;
 }
 
-#axr-root .axr-avatar--4 {
-	--axr-ring: #008a20;
+#axle-rv-root .axle-rv-avatar--4 {
+	--axle-rv-ring: #008a20;
 }
 
-#axr-root .axr-avatar--5 {
-	--axr-ring: #007a9c;
+#axle-rv-root .axle-rv-avatar--5 {
+	--axle-rv-ring: #007a9c;
 }
 
-#axr-root .axr-avatar__initial {
+#axle-rv-root .axle-rv-avatar__initial {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	width: 100%;
 	height: 100%;
-	color: var(--axr-ink);
+	color: var(--axle-rv-ink);
 	background: #e0e0e0;
 	border-radius: 50%;
 	font-size: 11px;
@@ -752,15 +752,15 @@ body.axr-noting .axr-block:focus,
 	line-height: 1;
 }
 
-#axr-root .axr-note__meta {
+#axle-rv-root .axle-rv-note__meta {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 }
 
-#axr-root .axr-note__author {
+#axle-rv-root .axle-rv-note__author {
 	overflow: hidden;
-	color: var(--axr-ink);
+	color: var(--axle-rv-ink);
 	font-size: 12px;
 	font-weight: 500;
 	line-height: 16px;
@@ -768,63 +768,63 @@ body.axr-noting .axr-block:focus,
 	white-space: nowrap;
 }
 
-#axr-root .axr-note__time {
-	color: var(--axr-muted);
+#axle-rv-root .axle-rv-note__time {
+	color: var(--axle-rv-muted);
 	font-size: 12px;
 	line-height: 16px;
 }
 
-#axr-root .axr-note__text {
+#axle-rv-root .axle-rv-note__text {
 	margin: 12px 0 0;
 	line-height: 20px;
 	overflow-wrap: anywhere;
 	white-space: pre-line;
 }
 
-#axr-root .axr-note__text + .axr-note__text {
+#axle-rv-root .axle-rv-note__text + .axle-rv-note__text {
 	margin-top: 8px;
 }
 
-#axr-root .axr-thread__reply {
+#axle-rv-root .axle-rv-thread__reply {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 	margin: 0;
 }
 
-#axr-root .axr-thread__reply .axr-input {
+#axle-rv-root .axle-rv-thread__reply .axle-rv-input {
 	min-height: 60px;
 }
 
 /* Small screens: taller bar, icon-only tools, sheets instead of side-by-side. */
 @media (max-width: 782px) {
-	#axr-root .axr-toolbar__bar {
+	#axle-rv-root .axle-rv-toolbar__bar {
 		min-height: 46px;
 		padding: 0 8px;
 	}
 
-	#axr-root .axr-toolbar__who {
+	#axle-rv-root .axle-rv-toolbar__who {
 		display: none;
 	}
 
-	#axr-root .axr-toolbar__bar .axr-button {
+	#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button {
 		height: 36px;
 		padding: 0 10px;
 		font-size: 13px;
 	}
 
-	#axr-root .axr-toolbar__bar .axr-button--tool {
+	#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--tool {
 		width: 36px;
 		padding: 0;
 	}
 
-	#axr-root .axr-toolbar__bar .axr-button--tool .axr-icon {
+	#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--tool .axle-rv-icon {
 		width: 24px;
 		height: 24px;
 		margin: 0;
 	}
 
-	#axr-root .axr-toolbar__bar .axr-button--tool .axr-button__text {
+	#axle-rv-root .axle-rv-toolbar__bar .axle-rv-button--tool .axle-rv-button__text {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -834,7 +834,7 @@ body.axr-noting .axr-block:focus,
 		white-space: nowrap;
 	}
 
-	#axr-root .axr-panel {
+	#axle-rv-root .axle-rv-panel {
 		width: 100%;
 		border-inline-start: 0;
 	}
@@ -842,21 +842,21 @@ body.axr-noting .axr-block:focus,
 
 @media (max-width: 600px) {
 	/* 16px keeps phones from zooming into a field. */
-	#axr-root .axr-input {
+	#axle-rv-root .axle-rv-input {
 		font-size: 16px;
 	}
 
-	#axr-root .axr-popover {
+	#axle-rv-root .axle-rv-popover {
 		top: auto;
 		right: 8px;
 		bottom: 8px;
 		left: 8px;
 		width: auto;
-		max-height: calc(100% - var(--axr-admin, 0px) - var(--axr-top, 46px) - 16px);
+		max-height: calc(100% - var(--axle-rv-admin, 0px) - var(--axle-rv-top, 46px) - 16px);
 		overflow-y: auto;
 	}
 
-	#axr-root .axr-popover--fixed {
+	#axle-rv-root .axle-rv-popover--fixed {
 		inset: auto;
 		width: 100%;
 		max-height: 100%;
@@ -865,7 +865,7 @@ body.axr-noting .axr-block:focus,
 }
 
 @media (max-width: 400px) {
-	#axr-root .axr-toolbar__name {
+	#axle-rv-root .axle-rv-toolbar__name {
 		position: absolute;
 		width: 1px;
 		height: 1px;
@@ -875,7 +875,7 @@ body.axr-noting .axr-block:focus,
 		white-space: nowrap;
 	}
 
-	#axr-root .axr-toolbar__title {
+	#axle-rv-root .axle-rv-toolbar__title {
 		margin-inline-end: 0;
 	}
 }

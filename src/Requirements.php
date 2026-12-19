@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * WordPress refuses to activate the plugin on older versions because of the
  * "Requires at least" header. This covers the other ways it can end up active
  * there: a downgrade, a database copied to an older install, or an
- * active_plugins option edited by hand. It then loads nothing, says why, and
- * deactivates itself.
+ * active_plugins option edited by hand. It then loads nothing, and on the
+ * Plugins screen it says why and deactivates itself.
  */
 final class Requirements {
 
@@ -35,12 +35,20 @@ final class Requirements {
 	}
 
 	/**
-	 * Shows the notice and deactivates the plugin on the next admin request.
+	 * On the Plugins screen: deactivates the plugin and says why. Elsewhere
+	 * the plugin loads nothing and stays quiet.
 	 */
 	public static function fail(): void {
+		add_action( 'load-plugins.php', array( self::class, 'on_plugins_screen' ) );
+	}
+
+	/**
+	 * Deactivates the plugin and queues the notice, on the Plugins screen.
+	 */
+	public static function on_plugins_screen(): void {
+		self::deactivate();
 		add_action( 'admin_notices', array( self::class, 'notice' ) );
 		add_action( 'network_admin_notices', array( self::class, 'notice' ) );
-		add_action( 'admin_init', array( self::class, 'deactivate' ) );
 	}
 
 	/**
@@ -64,7 +72,7 @@ final class Requirements {
 		}
 
 		printf(
-			'<div class="notice notice-error"><p>%s</p></div>',
+			'<div class="notice notice-error is-dismissible"><p>%s</p></div>',
 			esc_html(
 				sprintf(
 					/* translators: 1: required WordPress version, 2: running WordPress version. */

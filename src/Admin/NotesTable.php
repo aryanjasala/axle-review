@@ -63,7 +63,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The columns of the Notes list.
 	 *
 	 * @return array
 	 */
@@ -81,7 +81,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Resolve and Reopen, for the checked notes.
 	 *
 	 * @return array
 	 */
@@ -159,7 +159,7 @@ final class NotesTable extends \WP_List_Table {
 	 */
 	protected function column_cb( $item ): string {
 		return sprintf(
-			'<label class="screen-reader-text" for="axr-note-%1$d">%2$s</label><input type="checkbox" id="axr-note-%1$d" name="notes[]" value="%1$d">',
+			'<label class="screen-reader-text" for="axle-rv-note-%1$d">%2$s</label><input type="checkbox" id="axle-rv-note-%1$d" name="notes[]" value="%1$d">',
 			(int) $item->comment_ID,
 			/* translators: %d: note ID. */
 			esc_html( sprintf( __( 'Select note %d', 'axle-review' ), (int) $item->comment_ID ) )
@@ -177,8 +177,9 @@ final class NotesTable extends \WP_List_Table {
 		$text    = wp_trim_words( html_entity_decode( wp_strip_all_tags( (string) $item->comment_content ), ENT_QUOTES, 'UTF-8' ), 40 );
 		$resolve = '1' !== (string) $item->comment_approved && 0 === (int) $item->comment_parent;
 		$reopen  = '1' === (string) $item->comment_approved && 0 === (int) $item->comment_parent;
+		// Keys become class names, so none is one of core's.
 		$actions = array(
-			'edit' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::editor_url( $item ) ), esc_html__( 'Open in editor', 'axle-review' ) ),
+			'open_in_editor' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::editor_url( $item ) ), esc_html__( 'Open in editor', 'axle-review' ) ),
 		);
 		if ( $resolve ) {
 			$actions['resolve'] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( Inbox::action_url( 'resolve', $id ) ), esc_html__( 'Resolve', 'axle-review' ) );
@@ -189,7 +190,7 @@ final class NotesTable extends \WP_List_Table {
 
 		$thread = (int) $item->comment_parent ? (int) $item->comment_parent : $id;
 		$reply  = sprintf(
-			'<details class="axr-reply"><summary>%1$s</summary><label for="axr-reply-text-%2$d" class="screen-reader-text">%3$s</label><textarea id="axr-reply-text-%2$d" name="text" rows="3" form="axr-reply-form-%2$d" required></textarea><button type="submit" class="button button-small" form="axr-reply-form-%2$d">%4$s</button></details>',
+			'<details class="axle-rv-reply"><summary>%1$s</summary><label for="axle-rv-reply-text-%2$d" class="screen-reader-text">%3$s</label><textarea id="axle-rv-reply-text-%2$d" name="text" rows="3" form="axle-rv-reply-form-%2$d" required></textarea><button type="submit" class="button button-small" form="axle-rv-reply-form-%2$d">%4$s</button></details>',
 			esc_html__( 'Reply', 'axle-review' ),
 			$thread,
 			esc_html__( 'Your reply', 'axle-review' ),
@@ -200,10 +201,23 @@ final class NotesTable extends \WP_List_Table {
 		$badge = '';
 		if ( Notes::is_decision( $item ) ) {
 			$approved = Approvals::APPROVED === (string) get_comment_meta( $id, '_axr_decision', true );
-			$badge    = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span> ', $approved ? 'good' : 'warning', esc_html( Approvals::label( $approved ? Approvals::APPROVED : Approvals::CHANGES_REQUESTED ) ) );
+			$badge    = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span> ', esc_attr( $approved ? 'good' : 'warning' ), esc_html( Approvals::label( $approved ? Approvals::APPROVED : Approvals::CHANGES_REQUESTED ) ) );
 		}
 
-		return sprintf( '<p class="axr-note-text">%1$s%2$s</p>', $badge, esc_html( $text ) ) . $this->row_actions( $actions ) . $reply; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $badge is built from escaped parts.
+		return '<p class="axle-rv-note-text">' . $badge . esc_html( $text ) . '</p>' . $this->row_actions( $actions ) . $reply;
+	}
+
+	/**
+	 * The note column prints its row actions itself, so the inline reply can
+	 * follow them; core's own toggle would be a second one.
+	 *
+	 * @param \WP_Comment $item        Note.
+	 * @param string      $column_name Column.
+	 * @param string      $primary     Primary column.
+	 * @return string
+	 */
+	protected function handle_row_actions( $item, $column_name, $primary ) {
+		return '';
 	}
 
 	/**
@@ -294,7 +308,7 @@ final class NotesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Status.
+	 * The Status column: Open or Resolved.
 	 *
 	 * @param \WP_Comment $item Note.
 	 * @return string

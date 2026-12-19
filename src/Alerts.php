@@ -52,7 +52,7 @@ final class Alerts implements Service {
 	 * Runs an email subject through its filter.
 	 *
 	 * @param string $subject Subject.
-	 * @param string $event   code, link, guest_note, reply or digest.
+	 * @param string $event   code, link, guest_note, reply, digest or reminder.
 	 * @param array  $context What the email is about.
 	 * @return string
 	 */
@@ -61,7 +61,7 @@ final class Alerts implements Service {
 		 * Filters the subject of an email Axle Review sends.
 		 *
 		 * @param string $subject Subject.
-		 * @param string $event   code, link, guest_note, reply or digest.
+		 * @param string $event   code, link, guest_note, reply, digest or reminder.
 		 * @param array  $context What the email is about (link, note, post, user, items).
 		 */
 		$filtered = (string) apply_filters( 'axle_review_email_subject', $subject, $event, $context );
@@ -72,7 +72,7 @@ final class Alerts implements Service {
 	 * Runs an email body through its filter.
 	 *
 	 * @param string $message Body.
-	 * @param string $event   code, link, guest_note, reply or digest.
+	 * @param string $event   code, link, guest_note, reply, digest or reminder.
 	 * @param array  $context What the email is about.
 	 * @return string
 	 */
@@ -81,7 +81,7 @@ final class Alerts implements Service {
 		 * Filters the body of an email Axle Review sends.
 		 *
 		 * @param string $message Plain text body.
-		 * @param string $event   code, link, guest_note, reply or digest.
+		 * @param string $event   code, link, guest_note, reply, digest or reminder.
 		 * @param array  $context What the email is about.
 		 */
 		$filtered = (string) apply_filters( 'axle_review_email_message', $message, $event, $context );
@@ -260,21 +260,36 @@ final class Alerts implements Service {
 	 * @return int Digests sent.
 	 */
 	public function send_digests( string $frequency ): int {
-		$users = get_users(
-			array(
-				'meta_key'   => self::PREF_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Runs from cron, hourly at most.
-				'meta_value' => $frequency, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Same.
-				'fields'     => 'ID',
-				'number'     => 500,
-			)
-		);
-
+		/**
+		 * Filters how many users the digest run reads at a time. Every user who
+		 * chose the digest gets it; this only sizes each query.
+		 *
+		 * @param int $size Default 500, between 1 and 5000.
+		 */
+		$size = max( 1, min( 5000, (int) apply_filters( 'axle_review_digest_batch_size', 500 ) ) );
 		$sent = 0;
-		foreach ( (array) $users as $user_id ) {
-			if ( $this->send_digest( (int) $user_id, 'hourly' === $frequency ? HOUR_IN_SECONDS : DAY_IN_SECONDS ) ) {
-				++$sent;
+		$page = 1;
+
+		do {
+			$users = (array) get_users(
+				array(
+					'meta_key'    => self::PREF_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Runs from cron, hourly at most.
+					'meta_value'  => $frequency, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Same.
+					'fields'      => 'ID',
+					'number'      => $size,
+					'paged'       => $page,
+					'orderby'     => 'ID',
+					'count_total' => false,
+				)
+			);
+			foreach ( $users as $user_id ) {
+				if ( $this->send_digest( (int) $user_id, 'hourly' === $frequency ? HOUR_IN_SECONDS : DAY_IN_SECONDS ) ) {
+					++$sent;
+				}
 			}
-		}
+			$more = count( $users ) === $size;
+			++$page;
+		} while ( $more );
 
 		return $sent;
 	}
@@ -400,9 +415,9 @@ final class Alerts implements Service {
 		$since = $last ? $last : time() - $period;
 		$now   = time();
 		$items = $this->digest_items( $user_id, $since );
-		update_user_meta( $user_id, self::SENT_KEY, $now );
 
 		if ( ! $items ) {
+			update_user_meta( $user_id, self::SENT_KEY, $now );
 			return false;
 		}
 
@@ -441,11 +456,17 @@ final class Alerts implements Service {
 			'items' => $items,
 		);
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One digest per user and period.
-		wp_mail( $user->user_email, self::subject( $subject, 'digest', $context ), self::message( $message, 'digest', $context ) );
+		$mailed = wp_mail( $user->user_email, self::subject( $subject, 'digest', $context ), self::message( $message, 'digest', $context ) );
 
 		if ( $switched ) {
 			restore_previous_locale();
 		}
+
+		// Only a digest that went out moves the marker: after a failed send the same notes come next time.
+		if ( ! $mailed ) {
+			return false;
+		}
+		update_user_meta( $user_id, self::SENT_KEY, $now );
 
 		/**
 		 * Fires after a digest email was sent.

@@ -73,7 +73,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Columns.
+	 * The columns of the Links list.
 	 *
 	 * @return array
 	 */
@@ -93,7 +93,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Bulk actions.
+	 * Revoke, for the checked links.
 	 *
 	 * @return array
 	 */
@@ -168,7 +168,7 @@ final class LinksTable extends \WP_List_Table {
 	 */
 	protected function column_cb( $item ): string {
 		return sprintf(
-			'<label class="screen-reader-text" for="axr-link-%1$d">%2$s</label><input type="checkbox" id="axr-link-%1$d" name="links[]" value="%1$d">',
+			'<label class="screen-reader-text" for="axle-rv-link-%1$d">%2$s</label><input type="checkbox" id="axle-rv-link-%1$d" name="links[]" value="%1$d">',
 			(int) $item['id'],
 			/* translators: %d: link ID. */
 			esc_html( sprintf( __( 'Select link %d', 'axle-review' ), (int) $item['id'] ) )
@@ -176,13 +176,40 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Label and row actions.
+	 * Label. Row actions come from handle_row_actions(), with core's one
+	 * "Show more details" button.
 	 *
 	 * @param array $item Link.
 	 * @return string
 	 */
 	protected function column_label( $item ): string {
-		$label   = '' === $item['label'] ? sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), (int) $item['id'] ) : $item['label'];
+		return '<strong>' . esc_html( $this->label( $item ) ) . '</strong>';
+	}
+
+	/**
+	 * The label a link shows, or "Link 12" when it has none.
+	 *
+	 * @param array $item Link.
+	 * @return string
+	 */
+	private function label( array $item ): string {
+		return '' === $item['label'] ? sprintf( /* translators: %d: link ID. */ __( 'Link %d', 'axle-review' ), (int) $item['id'] ) : $item['label'];
+	}
+
+	/**
+	 * Row actions under the label, printed once per row.
+	 *
+	 * @param array  $item        Link.
+	 * @param string $column_name Column.
+	 * @param string $primary     Primary column.
+	 * @return string
+	 */
+	protected function handle_row_actions( $item, $column_name, $primary ) {
+		if ( $column_name !== $primary ) {
+			return '';
+		}
+
+		$label   = $this->label( $item );
 		$actions = array(
 			'activity' => sprintf( '<a href="%1$s">%2$s</a>', esc_url( LinksPage::url( array( 'activity' => (int) $item['id'] ) ) ), esc_html__( 'Activity', 'axle-review' ) ),
 		);
@@ -206,7 +233,7 @@ final class LinksTable extends \WP_List_Table {
 		}
 		if ( 'revoked' !== $item['status'] ) {
 			$actions['revoke'] = sprintf(
-				'<a href="%1$s" class="submitdelete" data-axr-confirm="%3$s" data-axr-confirm-label="%4$s">%2$s</a>',
+				'<a href="%1$s" class="submitdelete" data-axle-rv-confirm="%3$s" data-axle-rv-confirm-label="%4$s">%2$s</a>',
 				esc_url(
 					wp_nonce_url(
 						add_query_arg(
@@ -226,11 +253,11 @@ final class LinksTable extends \WP_List_Table {
 			);
 		}
 
-		return '<strong>' . esc_html( $label ) . '</strong>' . $this->row_actions( $actions );
+		return $this->row_actions( $actions );
 	}
 
 	/**
-	 * Post.
+	 * The Post column: the post's title, linked to its review links.
 	 *
 	 * @param array $item Link.
 	 * @return string
@@ -249,7 +276,7 @@ final class LinksTable extends \WP_List_Table {
 	}
 
 	/**
-	 * Creator.
+	 * The Created by column: who made the link.
 	 *
 	 * @param array $item Link.
 	 * @return string
@@ -330,14 +357,15 @@ final class LinksTable extends \WP_List_Table {
 			$out .= '<br><span class="axle-muted">' . esc_html( $approved ? __( 'Edited since approval', 'axle-review' ) : __( 'Edited since', 'axle-review' ) ) . '</span>';
 		}
 		if ( '' !== $item['reviewer_name'] ) {
-			$out .= '<br>' . esc_html( (string) $item['reviewer_name'] ) . ', ' . AxleUi::relative_time( (int) strtotime( (string) $item['decided_at'] . ' UTC' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+			$out .= '<br>' . esc_html( (string) $item['reviewer_name'] ) . ', ' . wp_kses( AxleUi::relative_time( (int) strtotime( (string) $item['decided_at'] . ' UTC' ) ), Html::allowed() );
 		}
 
 		return $out;
 	}
 
 	/**
-	 * Status.
+	 * The Status column: the link's status, and its review-by date while an
+	 * answer is due.
 	 *
 	 * @param array $item Link.
 	 * @return string
@@ -350,6 +378,23 @@ final class LinksTable extends \WP_List_Table {
 			'revoked' => 'neutral',
 		);
 
-		return sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span>', esc_attr( $tones[ $item['status'] ] ?? 'neutral' ), esc_html( LinksPage::status_label( (string) $item['status'] ) ) );
+		$out = sprintf( '<span class="axle-badge axle-badge--%1$s">%2$s</span>', esc_attr( $tones[ $item['status'] ] ?? 'neutral' ), esc_html( LinksPage::status_label( (string) $item['status'] ) ) );
+
+		$by = Links::review_by_label( $item );
+		if ( '' !== $by && '' === (string) $item['decision'] && 'revoked' !== $item['status'] ) {
+			if ( Links::overdue( $item ) ) {
+				$out .= '<br><span class="axle-badge axle-badge--warning">' . esc_html__( 'Overdue', 'axle-review' ) . '</span> ';
+				/* translators: %s: a date. */
+				$out .= esc_html( sprintf( __( 'review by %s', 'axle-review' ), $by ) );
+				if ( '' === (string) $item['last_opened_at'] ) {
+					$out .= ', ' . esc_html__( 'never opened', 'axle-review' );
+				}
+			} else {
+				/* translators: %s: a date. */
+				$out .= '<br><span class="axle-muted">' . esc_html( sprintf( __( 'Review by %s', 'axle-review' ), $by ) ) . '</span>';
+			}
+		}
+
+		return $out;
 	}
 }

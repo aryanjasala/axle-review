@@ -49,7 +49,7 @@ The answer is mirrored as a Note on the post, so it shows in Dashboard > Notes (
 
 ### When the post is edited later
 
-Every save of the post, and every change of the featured image, compares the post with each approval. An approval that no longer matches is marked outdated once (`axle_review_approval_outdated`) and shows **Edited since approval** with the list of changed blocks, in the editor panel, on Tools > Review Links and on the posts list ("1 of 3 approved, 1 edited since approval"). Put the post back and the approval is fresh again.
+Every save of the post, and every change of the featured image or of a covered custom field or term, compares the post with each approval. An approval covers the title, excerpt, featured image and blocks, and also the **slug**, the **scheduled date**, the **terms** of every public taxonomy and the custom fields that decide what visitors and search engines get: the page template, the SEO title, description, canonical URL and robots setting of Yoast SEO and Rank Math, and every field registered with `show_in_rest`. A site adds fields with `axle_review_fingerprint_fields` and taxonomies with `axle_review_fingerprint_taxonomies`. The list shows these as "Slug", "Publish date", "Categories", "SEO description" and so on, never the value. Going live on schedule is not an edit. Approvals given before this was tracked still match on what they recorded. An approval that no longer matches is marked outdated once (`axle_review_approval_outdated`) and shows **Edited since approval** with the list of changed blocks, in the editor panel, on Tools > Review Links and on the posts list ("1 of 3 approved, 1 edited since approval"). Put the post back and the approval is fresh again.
 
 **Ask again** (editor panel, Tools > Review Links, `wp axle-review link ask-again <id>`) gives the link a new token, because only a hash of the URL is kept. The new URL is shown once and emailed to the link's address when it has one. The old URL stops working. A link that has less than three days left is extended to three days (`axle_review_reask_days`). The reviewer then sees only what changed since their answer.
 
@@ -91,16 +91,41 @@ A copy cannot be published directly: a save that sets `publish` or `future` stay
 
 1. A core revision of the live post is saved, and its title, content, excerpt and meta are stored as the Undo record.
 2. The live post gets the copy's title, content and excerpt. It keeps its ID, URL, slug, date, author, status, comments and terms. Notes that were on unchanged blocks of the live post stay on those blocks.
-3. Post meta moves from the copy to the live post, key by key: keys the copy lacks are removed, so the live post ends up like the copy. The featured image is meta, so it moves too. Keys such as `_edit_lock`, `_wp_old_slug`, `_oembed_*` and `_axr_*` stay out (`axle_review_change_skip_meta`).
+3. Post meta moves from the copy to the live post, key by key: keys the copy lacks are removed, so the live post ends up like the copy. A key only the live page changed meanwhile (a new SEO description, an updated field) is left as it is on the live page. The featured image is meta, so it moves too. Keys such as `_edit_lock`, `_wp_old_slug`, `_oembed_*` and `_axr_*` stay out (`axle_review_change_skip_meta`).
 4. The copy's Notes (threads, replies, resolved ones) move to the live post.
 5. A resolved note on the live post records who published the change and how many reviewers approved it (not their names).
 6. The copy and its review links are deleted.
 
-If the live post was edited after the copy was made, publishing asks first (`axle_review_live_changed`, HTTP 409). Repeat with `overwrite` (the editor shows a confirm step) and those edits are replaced; they stay in the Undo. Only one merge runs at a time for a post.
+### Edits made to the live page meanwhile
+
+When a copy is made, the live post's title, excerpt and content are kept in `_axr_change_base_content`. Publishing then merges three versions: that starting text, the live page now, and the copy. Top-level blocks are matched by a hash of the block and everything inside it, so a block that only moved is not a change.
+
+- A block only the live page changed stays as the live page has it. A block only the copy changed takes the copy's version. A title or excerpt is handled the same way.
+- A part both sides changed, to different results, is a **conflict**. Publishing asks with `axle_review_live_changed` (HTTP 409, with the conflicts and how many live edits are kept), and the editor shows each conflict with the live text and the copy's text and a choice for each. Send the choices as `resolve` (`{"block:0": "live", "title": "copy"}`) to `POST /changes/publish`, or `--keep-live=block:0,title` to `wp axle-review change publish`.
+- `GET /changes/plan?post=<copy>` and `wp axle-review change plan <copy>` show what would be kept and what clashes, without changing anything.
+- `overwrite` still replaces every live edit with the copy. They stay in the Undo.
+- A copy made before this version has no starting text, so it keeps the old rule: publishing asks, and `overwrite` replaces the live edits. A site that wants that rule everywhere returns false from `axle_review_change_merge_live_edits`.
+- A block is merged as a whole: two edits inside the same Group or Columns block are a conflict, even in different paragraphs.
+
+Only one merge runs at a time for a post.
 
 **Undo that change** (editor panel on the live post, `POST /changes/undo`, `wp axle-review change undo <post>`, the `undo-change` ability) puts back the title, content, excerpt and meta from before the merge. Notes stay where they are. If the post was edited since the merge, Undo asks first (`axle_review_undo_edited`). **Discard this copy** deletes the copy without touching the live post.
 
 Who may do what is checked on the post each action touches: asking for review needs the share capability on the live post and the post type's `create_posts`; publishing needs `edit_post` on the copy and the live post and the type's `publish_posts`; discarding needs `delete_post` on the copy; undoing needs `edit_post` on the live post and `publish_posts`. A person who cannot edit a post is not told its title. Terms stay with the live post unless `axle_review_change_merge_terms` returns true.
+
+## What went live next to what was approved
+
+Links end when a post goes live and events are pruned after 90 days, so "did legal approve this sentence?" has no answer months later. Axle Review keeps two small text snapshots to answer it. Each time a reviewer approves, the text of the post at that moment is saved on the decision's note (`_axr_approved_text`). When the post goes live, by publishing, scheduling or **Publish the change**, its text is saved on the post (`_axr_went_live`). A snapshot holds block names, a hash and the text of each block cut to 400 characters (`axle_review_snapshot_text_limit`, at most 400 blocks, `axle_review_snapshot_max_blocks`). It works when revisions are off or pruned.
+
+A published post's editor panel has **Compare what went live with what was approved**. It lists every approval, and for each the blocks that changed after approval, went live without approval, or were approved and are not live. `GET /went-live?post=<id>` (needs `edit_post`) and `wp axle-review review went-live <post>` give the same report. For a post that was live before the snapshots existed, there is no live text: the report compares with the post as it is now and says so. Erasing a reviewer's note removes its snapshot.
+
+## Launches
+
+A **launch** is a named set of drafts that go out together. **Dashboard > Notes > Review links > Launches** (or `wp axle-review launch create <name> <post> <post>...`) makes one: every post gets its own ordinary review link, and one **launch address** (`?axle_review_launch=<token>`) opens a page that lists every draft with where it stands (approved, edited since approval, changes requested, waiting) and an **Open** button to each. Notes, approvals, the "what changed since your visit" bar and the gate work on each post as on any other.
+
+The launch address is the only secret. Each post's own token is derived from it with an HMAC, so nothing is stored in the clear, and only the hash of the launch address is kept. Like a plain review link, the launch address has no password or email code of its own: share it with people you would share the drafts with.
+
+The launch counts as approved only when every post in it is approved and not edited since. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
 
 ## Dashboard > Notes
 
@@ -148,6 +173,16 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | Hook | Use |
 | --- | --- |
 | `axle_review_capability` | `( string $capability, int $post_id )`. Who may create and revoke links for a post, checked as a meta capability. Default `edit_post`. An empty value keeps the default |
+| `axle_review_fingerprint_fields` | `( string[] $keys, WP_Post $post )`. Custom fields an approval covers, besides the page template, the Yoast and Rank Math SEO fields and fields registered with `show_in_rest` |
+| `axle_review_fingerprint_taxonomies` | `( string[] $names, WP_Post $post )`. Taxonomies whose terms an approval covers. Default the public ones |
+| `axle_review_change_merge_live_edits` | `( bool $merge, WP_Post $copy, WP_Post $original )`. Whether publishing a change keeps edits made to the live page meanwhile. False asks to replace or cancel. Default true |
+| `axle_review_change_merge_plan` | `( array $plan, WP_Post $copy, WP_Post $original )`. What publishing will keep and which parts clash: `kept`, `conflicts`, `open`, `keep`, `parts` |
+| `axle_review_snapshot_text_limit` | `( int $limit )`. Characters of each block kept in a went-live snapshot. Default 400 |
+| `axle_review_snapshot_max_blocks` | `( int $max )`. Blocks kept in a snapshot. Default 400 |
+| `axle_review_went_live_report` | `( array $report, WP_Post $post )`. The report of what went live next to what was approved |
+| `axle_review_launch_max_posts` | `( int $max )`. Posts in one launch. Default 50, at least 2 |
+| `axle_review_launch_holds` | `( bool $hold, WP_Post $post )`. Whether an unapproved launch holds back its posts at the gate. Default true |
+| `axle_review_gate_launch_message` | `( string $message, array $launch, WP_Post $post )`. The message when a launch holds a post back |
 | `axle_review_codes_kept` | `( int $count )`. How many of the latest email codes work at once. Default 2, 1 to 5 |
 | `axle_review_link_fail_ceiling` | `( int $ceiling )`. Wrong codes or passwords from all visitors together that lock a link for 15 minutes. Default ten times `axle_review_code_max_tries`, 5 to 500 |
 | `axle_review_gate_page` | `( array $args, string $state )`. What the code, password and refused-link page shows, before `guest_page()` prints it |
@@ -228,6 +263,12 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_change_requested` | `( int $copy_id, int $original_id, int $user_id )` after a working copy was made |
 | `axle_review_change_published` | `( int $original_id, int $copy_id, int $user_id, array $info )` after a copy was merged. `$info`: `notes` moved, `revision` kept as undo (0 when revisions are off) |
 | `axle_review_change_discarded` | `( int $copy_id, int $original_id, int $user_id )` after a copy was discarded |
+| `axle_review_change_live_edits_kept` | `( int $original_id, int $copy_id, int $kept, array $conflicts )` after a change went live and kept edits made to the live page meanwhile. Each conflict has the side chosen in `choice` |
+| `axle_review_went_live_recorded` | `( WP_Post $post )` after the text of a post was kept as it went live |
+| `axle_review_launch_created` | `( array $launch, string $url )` after a launch was made. The address is shown once |
+| `axle_review_launch_revoked` | `( array $launch, int $by )` after a launch and its links were revoked |
+| `axle_review_gate_launch_blocked` | `( WP_Post $post, array $launch, string $to )` when a launch held back one of its posts |
+| `axle_review_links_view_after` | `()` at the end of the Review links view, for sections added by other code |
 | `axle_review_change_undone` | `( int $post_id, int $user_id )` after the last published change was undone |
 | `axle_review_access_denied` | `( string $reason, array\|null $link )` when a link was refused |
 | `axle_review_guest_note_created` | `( WP_Comment $note, array $link )` after a reviewer note or reply was saved |
@@ -299,6 +340,8 @@ Under `/wp-json/axle-review/v1/`:
 | `GET`, `POST /links?post=`, `DELETE /links/<id>`, `GET /links/<id>/activity`, `POST /links/revoke-all` | the editor panel. The share capability |
 | `GET /notes/pending?post=`, `GET /gate?post=`, `GET /review?post=`, `POST /gate/override` | the editor. `edit_post`; the override also needs the override capability |
 | `GET /changes?post=`, `POST /changes`, `POST /changes/publish`, `POST /changes/discard`, `POST /changes/undo` | the editor panel. Each checks the post it touches (see Review a change to a live page) |
+| `GET /changes/plan?post=<copy>` | the editor panel. What publishing would keep from edits to the live page, and the parts both sides changed. Needs to publish the copy |
+| `GET /went-live?post=` | the editor panel of a published post. `edit_post` |
 | `POST /links/<id>/ask-again` | the editor panel. The share capability on the link's post |
 | `POST /guest/decision` | the review page. Same session and nonce as notes |
 
@@ -310,9 +353,13 @@ wp axle-review link list [--post=<id>] [--status=active|used|expired|revoked] [-
 wp axle-review link revoke <id>... [--post=<id>]
 wp axle-review link ask-again <id> [--porcelain]   # new URL for a reviewer who answered; emailed when the link has an address
 wp axle-review review status <post> [--format=<format>]
+wp axle-review review went-live <post> [--format=<format>]   # each approval next to what went live
+wp axle-review launch create <name> <post>... [--expires=<days>]
+wp axle-review launch list|status|revoke
 wp axle-review change request <post> [--porcelain]   # a working copy of a published post
 wp axle-review change list [--format=<format>]
-wp axle-review change publish <copy> [--overwrite]    # merge the copy into the live post (the gate applies)
+wp axle-review change plan <copy> [--format=<format>]  # what publishing would keep from live edits, and what clashes
+wp axle-review change publish <copy> [--overwrite] [--keep-live=<ids>]  # merge the copy into the live post (the gate applies)
 wp axle-review change discard <copy>
 wp axle-review change undo <post> [--overwrite]       # put back what was there before the last published change
 wp axle-review link activity <id> [--format=<format>]
@@ -347,14 +394,15 @@ Critical when the tables are missing. Recommended when:
 | --- | --- |
 | `{prefix}axle_review_links` table | One row per link: post, token hash, label, creator, created, expires, view limit, views, email (for codes), password hash, notes allowed, sharing, revoked when and by whom, last opened. Sign-off adds the reviewer's name, decision, comment, when, the mirrored note, when the approval went out of date, when they were asked again, and the snapshots of what they saw (hashes only, no text) |
 | `{prefix}axle_review_events` table | Link activity: `open`, `code_sent`, `code_ok`, `code_fail`, `password_fail`, `guess_alert`, `note`, `reply_seen`, `denied`, `decision`, with the time, anonymised IP, browser family and note ID. Kept 90 days |
-| Comment meta on reviewer notes | `_axr_link_id`, `_axr_anchor` (path, hash, block name, quote), `_axr_pending_attach`, `_axr_email_verified`, `_axr_session` (to find a reviewer's own threads), `_axr_orphaned`, `_axr_decision` (on the note that mirrors an answer) |
-| Post meta | `_axr_change_of` (on a working copy: its live post), `_axr_change_copy` (on a live post: its copy), `_axr_change_base` (hash of the live post when the copy was made), `_axr_change_undo` (JSON: what Undo puts back) |
+| Comment meta on reviewer notes | `_axr_link_id`, `_axr_anchor` (path, hash, block name, quote), `_axr_pending_attach`, `_axr_email_verified`, `_axr_session` (to find a reviewer's own threads), `_axr_orphaned`, `_axr_decision` (on the note that mirrors an answer), `_axr_approved_text` (the text of the post as it was approved) |
+| Post meta | `_axr_change_of` (on a working copy: its live post), `_axr_change_copy` (on a live post: its copy), `_axr_change_base` (hash of the live post when the copy was made), `_axr_change_base_meta` (hashes of its custom fields then), `_axr_change_base_content` (its title, excerpt and content then, for the merge), `_axr_change_undo` (JSON: what Undo puts back), `_axr_went_live` (the text of the post as it went live) |
+| `{prefix}axle_review_launches` table | One row per launch: name, token hash, the posts and their links, creator, created, expires, revoked |
 | User meta | `axle_review_notify` (instant, hourly, daily, off), `axle_review_inbox_seen`, `axle_review_digest_sent`, `axle_review_steps_dismissed` |
 | Options | `axle_review_settings`, `axle_review_paused`, `axle_review_slack` (webhook), `axle_review_slack_status`, `axle_review_cache_warning`, `axle_review_db_version`; site option `axle_review_network_paused` |
 | Transients | Email codes (the last two), failure counters, a guessing-alert guard, page render IDs, gate overrides |
 | Cron | `axle_review_prune` (daily), `axle_review_digest_hourly`, `axle_review_digest_daily` |
 
-Uninstalling drops both tables and deletes the options, user meta, comment meta, the post meta above (working copies stay as ordinary drafts), transients and cron events, on every site of a network. Reviewer notes stay, since they are core Notes now; `axle_review_delete_guest_notes_on_uninstall` deletes them.
+Uninstalling drops the three tables and deletes the options, user meta, comment meta, the post meta above (working copies stay as ordinary drafts), transients and cron events, on every site of a network. Reviewer notes stay, since they are core Notes now; `axle_review_delete_guest_notes_on_uninstall` deletes them.
 
 ## Privacy
 
@@ -363,6 +411,7 @@ Uninstalling drops both tables and deletes the options, user meta, comment meta,
 - **Settings > Privacy** gets suggested text
 - The code and password gate sets the cookies `axr_<link id>` and `axr_step_<link id>` (see Review links); the suggested text says so
 - Publishing a change writes a count of approving reviewers, not their names, so erasing a reviewer's data stays complete
+- The text snapshot of an approval lives on the reviewer's note, so erasing the note erases it
 - IP addresses are anonymised before they are stored, and only the browser family is kept, never the user agent
 
 ## Limits

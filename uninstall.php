@@ -14,7 +14,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 function axle_review_uninstall_site(): void {
 	global $wpdb;
 
-	foreach ( array( 'axle_review_prune', 'axle_review_digest_hourly', 'axle_review_digest_daily' ) as $axle_review_hook ) {
+	foreach ( array( 'axle_review_prune', 'axle_review_reminders', 'axle_review_digest_hourly', 'axle_review_digest_daily' ) as $axle_review_hook ) {
 		wp_clear_scheduled_hook( $axle_review_hook );
 	}
 
@@ -36,16 +36,16 @@ function axle_review_uninstall_site(): void {
 		}
 	}
 
-	foreach ( array( '_axr_link_id', '_axr_anchor', '_axr_pending_attach', '_axr_email_verified', '_axr_session', '_axr_orphaned', '_axr_decision' ) as $axle_review_key ) {
+	foreach ( array( '_axr_link_id', '_axr_anchor', '_axr_pending_attach', '_axr_email_verified', '_axr_session', '_axr_orphaned', '_axr_decision', '_axr_approved_text' ) as $axle_review_key ) {
 		delete_metadata( 'comment', 0, $axle_review_key, '', true );
 	}
 
 	// Working copies stay as ordinary drafts; only the plugin's own meta goes. The undo records go too.
-	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_undo' ) as $axle_review_key ) {
+	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live' ) as $axle_review_key ) {
 		delete_metadata( 'post', 0, $axle_review_key, '', true );
 	}
 
-	foreach ( array( 'axle_review_links', 'axle_review_events' ) as $axle_review_table ) {
+	foreach ( array( 'axle_review_links', 'axle_review_events', 'axle_review_launches' ) as $axle_review_table ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Removing the plugin's own table on uninstall.
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $axle_review_table ) );
 	}

@@ -10,6 +10,7 @@ namespace AryanX\Axle\Review\Admin;
 use AryanX\Axle\Review\Approvals;
 use AryanX\Axle\Review\Events;
 use AryanX\Axle\Review\Links;
+use AryanX\Axle\Review\Request;
 use AryanX\Axle\Review\Rest\EditorRoutes;
 use AryanX\Axle\Review\Service;
 use AryanX\Axle\Review\Settings;
@@ -117,13 +118,11 @@ final class LinksPage implements Service {
 	 */
 	public function redirect_old_url(): void {
 		$args = array();
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- A redirect that changes nothing.
-		foreach ( array( 'post_id', 'activity', 'status', 'created_by', 'paged', 'axr_revoked', 'axr_paused' ) as $key ) {
-			if ( isset( $_GET[ $key ] ) ) {
-				$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+		foreach ( array( 'post_id', 'activity', 'status', 'created_by', 'paged', 'axle_rv_revoked', 'axle_rv_paused' ) as $key ) {
+			if ( Request::has( $key ) ) {
+				$args[ $key ] = Request::text( $key );
 			}
 		}
-		// phpcs:enable
 
 		wp_safe_redirect( self::url( $args ), 301 );
 		exit;
@@ -140,7 +139,7 @@ final class LinksPage implements Service {
 	}
 
 	/**
-	 * A status label.
+	 * The label for a link status: Active, Used up, Expired or Revoked.
 	 *
 	 * @param string $status Status.
 	 * @return string
@@ -162,15 +161,13 @@ final class LinksPage implements Service {
 	 * @return array
 	 */
 	private function filters(): array {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filters.
-		$status = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : '';
+		$status = Request::key( 'status' );
 		return array(
-			'post_id'    => isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0,
-			'created_by' => isset( $_GET['created_by'] ) ? absint( $_GET['created_by'] ) : 0,
+			'post_id'    => Request::int( 'post_id' ),
+			'created_by' => Request::int( 'created_by' ),
 			'status'     => in_array( $status, Links::STATUSES, true ) ? $status : '',
-			'page'       => isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1,
+			'page'       => max( 1, Request::int( 'paged' ) ),
 		);
-		// phpcs:enable
 	}
 
 	/**
@@ -188,7 +185,7 @@ final class LinksPage implements Service {
 					++$done;
 				}
 			}
-			wp_safe_redirect( self::url( array( 'axr_revoked' => $done ) ) );
+			wp_safe_redirect( self::url( array( 'axle_rv_revoked' => $done ) ) );
 			exit;
 		}
 
@@ -244,7 +241,7 @@ final class LinksPage implements Service {
 		}
 
 		$this->links->revoke( $id, get_current_user_id() );
-		wp_safe_redirect( add_query_arg( 'axr_revoked', 1, wp_get_referer() ? wp_get_referer() : self::url() ) );
+		wp_safe_redirect( add_query_arg( 'axle_rv_revoked', 1, wp_get_referer() ? wp_get_referer() : self::url() ) );
 		exit;
 	}
 
@@ -260,7 +257,7 @@ final class LinksPage implements Service {
 		$pause = isset( $_POST['pause'] ) && '1' === sanitize_key( wp_unslash( $_POST['pause'] ) );
 		Settings::set_paused( $pause );
 
-		wp_safe_redirect( self::url( array( 'axr_paused' => $pause ? 1 : 0 ) ) );
+		wp_safe_redirect( self::url( array( 'axle_rv_paused' => $pause ? 1 : 0 ) ) );
 		exit;
 	}
 
@@ -281,9 +278,10 @@ final class LinksPage implements Service {
 				'expires'     => isset( $_POST['expires'] ) ? absint( $_POST['expires'] ) : $this->settings->default_expiry(),
 				'max_views'   => isset( $_POST['max_views'] ) ? absint( $_POST['max_views'] ) : 0,
 				'email'       => isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '',
-				'password'    => isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Hashed, never shown.
+				'password'    => isset( $_POST['password'] ) ? sanitize_text_field( wp_unslash( $_POST['password'] ) ) : '',
 				'allow_notes' => ! empty( $_POST['allow_notes'] ),
 				'share_notes' => ! empty( $_POST['share_notes'] ),
+				'review_by'   => isset( $_POST['review_by'] ) ? sanitize_text_field( wp_unslash( $_POST['review_by'] ) ) : '',
 			)
 		);
 
@@ -322,7 +320,7 @@ final class LinksPage implements Service {
 		}
 
 		printf(
-			'<div class="notice notice-warning axr-paused-notice"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+			'<div class="notice notice-warning is-dismissible axle-rv-paused-notice"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
 			esc_html__( 'Review links are paused. Nobody can open a review link until they are resumed.', 'axle-review' ),
 			esc_url( self::url() ),
 			esc_html__( 'Review Links', 'axle-review' )
@@ -333,8 +331,7 @@ final class LinksPage implements Service {
 	 * Prints the Review links view, below the header and the views of Dashboard > Notes.
 	 */
 	public function render_body(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		$activity = isset( $_GET['activity'] ) ? absint( $_GET['activity'] ) : 0;
+		$activity = Request::int( 'activity' );
 
 		$this->notices();
 
@@ -347,6 +344,9 @@ final class LinksPage implements Service {
 
 		$filters = $this->filters();
 
+		// "Get started" first, as on every Axle screen.
+		$this->steps();
+
 		if ( $filters['post_id'] && Settings::can_share( $filters['post_id'] ) ) {
 			$this->create_form( $filters['post_id'] );
 		}
@@ -354,10 +354,8 @@ final class LinksPage implements Service {
 		$table = new LinksTable( $this->links, $this->events, $filters );
 		$table->prepare_items();
 
-		$this->steps();
-
 		printf(
-			'<form method="get" data-axr-bulk-action="revoke" data-axr-bulk-confirm="%1$s" data-axr-bulk-label="%2$s">',
+			'<form method="get" data-axle-rv-bulk-action="revoke" data-axle-rv-bulk-confirm="%1$s" data-axle-rv-bulk-label="%2$s">',
 			/* translators: %d is replaced in the browser with the number of selected links. */
 			esc_attr__( 'Revoke %d selected links? Nobody can open the drafts through them any more. This cannot be undone.', 'axle-review' ),
 			esc_attr__( 'Revoke links', 'axle-review' )
@@ -367,7 +365,7 @@ final class LinksPage implements Service {
 		if ( $filters['post_id'] ) {
 			printf( '<input type="hidden" name="post_id" value="%d">', (int) $filters['post_id'] );
 			printf(
-				'<p class="axr-filter-post">%1$s <a href="%2$s">%3$s</a></p>',
+				'<p class="axle-rv-filter-post">%1$s <a href="%2$s">%3$s</a></p>',
 				/* translators: %s: post title. */
 				esc_html( sprintf( __( 'Showing links to "%s".', 'axle-review' ), get_the_title( (int) $filters['post_id'] ) ) ),
 				esc_url( self::url() ),
@@ -382,6 +380,11 @@ final class LinksPage implements Service {
 			$this->empty_state( $table->empty_message() );
 		}
 		echo '</form>';
+
+		/**
+		 * Fires at the end of the Review links view, before the pause button.
+		 */
+		do_action( 'axle_review_links_view_after' );
 
 		$this->pause_form();
 	}
@@ -446,7 +449,9 @@ final class LinksPage implements Service {
 			return;
 		}
 
-		echo '<section class="axle-card axr-steps"><h2 class="axle-card__title">' . esc_html__( 'Get started', 'axle-review' ) . '</h2><ol class="axle-steps">';
+		echo '<section class="axle-card axle-card--dismissible axle-rv-steps"><h2 class="axle-card__title">' . esc_html__( 'Get started', 'axle-review' ) . '</h2>';
+		AxleUi::dismiss_link( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_dismiss_steps' ), 'axle_review_dismiss_steps' ) );
+		echo '<ol class="axle-steps">';
 		foreach ( $steps as $step ) {
 			printf(
 				'<li class="axle-step"><div class="axle-step__body"><strong class="axle-step__title">%1$s</strong><p>%2$s</p></div>%3$s</li>',
@@ -455,13 +460,7 @@ final class LinksPage implements Service {
 				$step['done'] ? '<span class="axle-badge axle-badge--good">' . esc_html__( 'Done', 'axle-review' ) . '</span>' : sprintf( '<a class="button" href="%1$s">%2$s</a>', esc_url( $step['url'] ), esc_html( $step['label'] ) )
 			);
 		}
-		echo '</ol>';
-		printf(
-			'<p><a class="button-link" href="%1$s">%2$s</a></p>',
-			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_dismiss_steps' ), 'axle_review_dismiss_steps' ) ),
-			esc_html__( 'Hide this card', 'axle-review' )
-		);
-		echo '</section>';
+		echo '</ol></section>';
 	}
 
 	/**
@@ -513,15 +512,14 @@ final class LinksPage implements Service {
 	 * Notices after actions, and the new link shown once.
 	 */
 	private function notices(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only.
-		if ( isset( $_GET['axr_revoked'] ) ) {
-			$count = absint( $_GET['axr_revoked'] );
+		if ( Request::has( 'axle_rv_revoked' ) ) {
+			$count = Request::int( 'axle_rv_revoked' );
 			/* translators: %d: number of links. */
-			printf( '<div class="notice notice-success is-dismissible axr-live"><p>%s</p></div>', esc_html( sprintf( _n( '%d link revoked. A revoked link cannot be turned back on. Create a new link instead.', '%d links revoked. A revoked link cannot be turned back on. Create new links instead.', $count, 'axle-review' ), $count ) ) );
+			printf( '<div class="notice notice-success is-dismissible axle-rv-live"><p>%s</p></div>', esc_html( sprintf( _n( '%d link revoked. A revoked link cannot be turned back on. Create a new link instead.', '%d links revoked. A revoked link cannot be turned back on. Create new links instead.', $count, 'axle-review' ), $count ) ) );
 		}
-		if ( isset( $_GET['axr_paused'] ) ) {
-			$paused = (bool) absint( $_GET['axr_paused'] );
-			echo '<div class="notice notice-success is-dismissible axr-live"><p>' . esc_html( $paused ? __( 'Every review link is paused.', 'axle-review' ) : __( 'Review links work again.', 'axle-review' ) ) . '</p>';
+		if ( Request::has( 'axle_rv_paused' ) ) {
+			$paused = (bool) Request::int( 'axle_rv_paused' );
+			echo '<div class="notice notice-success is-dismissible axle-rv-live"><p>' . esc_html( $paused ? __( 'Every review link is paused.', 'axle-review' ) : __( 'Review links work again.', 'axle-review' ) ) . '</p>';
 			if ( $paused && current_user_can( Settings::settings_capability() ) ) {
 				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="axle_review_pause"><input type="hidden" name="pause" value="0">';
 				wp_nonce_field( 'axle_review_pause' );
@@ -529,7 +527,6 @@ final class LinksPage implements Service {
 			}
 			echo '</div>';
 		}
-		// phpcs:enable
 
 		$key = 'axle_review_new_link_' . get_current_user_id();
 		$new = get_transient( $key );
@@ -539,13 +536,13 @@ final class LinksPage implements Service {
 		delete_transient( $key );
 
 		if ( ! empty( $new['error'] ) ) {
-			printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( (string) $new['error'] ) );
+			printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( (string) $new['error'] ) );
 			return;
 		}
 
-		echo '<div class="notice notice-success axr-new-link axr-live"><p><strong>' . esc_html( ! empty( $new['again'] ) ? __( 'The reviewer has a new link. Copy it now: it is not shown again, and the old link no longer works.', 'axle-review' ) : __( 'Link created. Copy it now: it is not shown again.', 'axle-review' ) ) . '</strong></p>';
+		echo '<div class="notice notice-success is-dismissible axle-rv-new-link axle-rv-live"><p><strong>' . esc_html( ! empty( $new['again'] ) ? __( 'The reviewer has a new link. Copy it now: it is not shown again, and the old link no longer works.', 'axle-review' ) : __( 'Link created. Copy it now: it is not shown again.', 'axle-review' ) ) . '</strong></p>';
 		printf(
-			'<p><label for="axr-new-url" class="screen-reader-text">%1$s</label><input type="text" id="axr-new-url" class="large-text code" readonly value="%2$s"> <button type="button" class="button axr-copy" data-target="axr-new-url" data-copied="%4$s">%3$s</button></p>',
+			'<p><label for="axle-rv-new-url" class="screen-reader-text">%1$s</label><input type="text" id="axle-rv-new-url" class="large-text code" readonly value="%2$s"> <button type="button" class="button axle-rv-copy" data-target="axle-rv-new-url" data-copied="%4$s">%3$s</button></p>',
 			esc_html__( 'Review link', 'axle-review' ),
 			esc_attr( (string) $new['url'] ),
 			esc_html__( 'Copy', 'axle-review' ),
@@ -567,7 +564,7 @@ final class LinksPage implements Service {
 		}
 
 		$paused = Settings::paused();
-		echo '<section class="axle-card' . ( $paused ? '' : ' axle-card--danger' ) . ' axr-pause">';
+		echo '<section class="axle-card' . ( $paused ? '' : ' axle-card--danger' ) . ' axle-rv-pause">';
 		echo '<h2 class="axle-card__title">' . esc_html( $paused ? __( 'Links are paused', 'axle-review' ) : __( 'Pause all links', 'axle-review' ) ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="axle_review_pause">';
@@ -578,15 +575,15 @@ final class LinksPage implements Service {
 			submit_button( __( 'Resume all links', 'axle-review' ), 'secondary', 'submit', false );
 		} else {
 			echo '<p>' . esc_html__( 'If a link leaked, pause every link on the site at once. Nobody can open a review link until you resume them. Resuming brings back the ones that were still valid.', 'axle-review' ) . '</p>';
-			echo '<p class="axr-confirm-after">';
+			echo '<p class="axle-rv-confirm-after">';
 			submit_button(
 				__( 'Pause all links', 'axle-review' ),
 				'secondary axle-button--danger',
 				'submit',
 				false,
 				array(
-					'data-axr-confirm'       => __( 'Pause every review link on this site? Nobody can open one until you resume them. You can undo this with "Resume all links".', 'axle-review' ),
-					'data-axr-confirm-label' => __( 'Pause all links', 'axle-review' ),
+					'data-axle-rv-confirm'       => __( 'Pause every review link on this site? Nobody can open one until you resume them. You can undo this with "Resume all links".', 'axle-review' ),
+					'data-axle-rv-confirm-label' => __( 'Pause all links', 'axle-review' ),
 				)
 			);
 			echo '</p>';
@@ -606,7 +603,7 @@ final class LinksPage implements Service {
 		}
 
 		$default = $this->settings->default_expiry();
-		echo '<section class="axle-card axr-card" id="axr-new">';
+		echo '<section class="axle-card axle-rv-card" id="axle-rv-new">';
 		/* translators: %s: post title. */
 		echo '<h2 class="axle-card__title">' . esc_html( sprintf( __( 'Share "%s" for review', 'axle-review' ), get_the_title( $post ) ) ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -615,28 +612,35 @@ final class LinksPage implements Service {
 		wp_nonce_field( 'axle_review_create_' . $post_id );
 		echo '<table class="form-table" role="presentation"><tbody>';
 
-		printf( '<tr><th scope="row"><label for="axr-label">%1$s</label></th><td><input type="text" id="axr-label" name="label" class="regular-text" placeholder="%2$s"></td></tr>', esc_html__( 'Label', 'axle-review' ), esc_attr__( 'For example: Legal review', 'axle-review' ) );
+		printf( '<tr><th scope="row"><label for="axle-rv-label">%1$s</label></th><td><input type="text" id="axle-rv-label" name="label" class="regular-text" placeholder="%2$s"></td></tr>', esc_html__( 'Label', 'axle-review' ), esc_attr__( 'For example: Legal review', 'axle-review' ) );
 
-		echo '<tr><th scope="row"><label for="axr-expires">' . esc_html__( 'Expires after', 'axle-review' ) . '</label></th><td><select id="axr-expires" name="expires">';
+		echo '<tr><th scope="row"><label for="axle-rv-expires">' . esc_html__( 'Expires after', 'axle-review' ) . '</label></th><td><select id="axle-rv-expires" name="expires">';
 		foreach ( Settings::expiry_choices() as $seconds => $label ) {
 			printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $seconds, selected( $default, $seconds, false ), esc_html( $label ) );
 		}
 		echo '</select></td></tr>';
 
 		printf(
-			'<tr><th scope="row"><label for="axr-views">%1$s</label></th><td><input type="number" id="axr-views" name="max_views" min="0" step="1" value="%2$d" class="small-text" aria-describedby="axr-views-help"><p class="description" id="axr-views-help">%3$s</p></td></tr>',
+			'<tr><th scope="row"><label for="axle-rv-review-by">%1$s</label></th><td><input type="date" id="axle-rv-review-by" name="review_by" min="%2$s" aria-describedby="axle-rv-review-by-help"><p class="description" id="axle-rv-review-by-help">%3$s</p></td></tr>',
+			esc_html__( 'Review by (optional)', 'axle-review' ),
+			esc_attr( wp_date( 'Y-m-d' ) ),
+			esc_html__( 'The link shows as overdue if there is no answer by then. With an email address below, the reviewer gets one reminder the day before.', 'axle-review' )
+		);
+
+		printf(
+			'<tr><th scope="row"><label for="axle-rv-views">%1$s</label></th><td><input type="number" id="axle-rv-views" name="max_views" min="0" step="1" value="%2$d" class="small-text" aria-describedby="axle-rv-views-help"><p class="description" id="axle-rv-views-help">%3$s</p></td></tr>',
 			esc_html__( 'View limit', 'axle-review' ),
 			(int) $this->settings->default_max_views(),
 			esc_html__( '0 is unlimited. 1 opens once: the first person to open it keeps a session for a few hours.', 'axle-review' )
 		);
 
 		printf(
-			'<tr><th scope="row"><label for="axr-email">%1$s</label></th><td><input type="email" id="axr-email" name="email" class="regular-text" aria-describedby="axr-email-help"><p class="description" id="axr-email-help">%2$s</p></td></tr>',
+			'<tr><th scope="row"><label for="axle-rv-email">%1$s</label></th><td><input type="email" id="axle-rv-email" name="email" class="regular-text" aria-describedby="axle-rv-email-help"><p class="description" id="axle-rv-email-help">%2$s</p></td></tr>',
 			esc_html__( 'Only this person can open it', 'axle-review' ),
 			esc_html__( 'Optional. Their email address. We email them the link, and they need a one-time code sent to this address to open it. Leave empty for anyone with the link.', 'axle-review' )
 		);
 
-		printf( '<tr><th scope="row"><label for="axr-password">%1$s</label></th><td><input type="password" id="axr-password" name="password" class="regular-text" autocomplete="new-password"></td></tr>', esc_html__( 'Password (optional)', 'axle-review' ) );
+		printf( '<tr><th scope="row"><label for="axle-rv-password">%1$s</label></th><td><input type="password" id="axle-rv-password" name="password" class="regular-text" autocomplete="new-password"></td></tr>', esc_html__( 'Password (optional)', 'axle-review' ) );
 
 		printf(
 			'<tr><th scope="row">%1$s</th><td><label><input type="checkbox" name="allow_notes" value="1" checked> %2$s</label><br><label><input type="checkbox" name="share_notes" value="1"%3$s> %4$s</label></td></tr>',
@@ -657,25 +661,25 @@ final class LinksPage implements Service {
 	 * @param array $filters Filters.
 	 */
 	public static function filter_controls( array $filters ): void {
-		echo '<label for="axr-filter-status" class="screen-reader-text">' . esc_html__( 'Status', 'axle-review' ) . '</label>';
-		echo '<select id="axr-filter-status" name="status"><option value="">' . esc_html__( 'All statuses', 'axle-review' ) . '</option>';
+		echo '<label for="axle-rv-filter-status" class="screen-reader-text">' . esc_html__( 'Status', 'axle-review' ) . '</label>';
+		echo '<select id="axle-rv-filter-status" name="status"><option value="">' . esc_html__( 'All statuses', 'axle-review' ) . '</option>';
 		foreach ( Links::STATUSES as $status ) {
 			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $status ), selected( $filters['status'], $status, false ), esc_html( self::status_label( $status ) ) );
 		}
 		echo '</select>';
 
-		echo '<label for="axr-filter-creator" class="screen-reader-text">' . esc_html__( 'Created by', 'axle-review' ) . '</label>';
+		echo '<label for="axle-rv-filter-creator" class="screen-reader-text">' . esc_html__( 'Created by', 'axle-review' ) . '</label>';
 		wp_dropdown_users(
 			array(
 				'name'             => 'created_by',
-				'id'               => 'axr-filter-creator',
+				'id'               => 'axle-rv-filter-creator',
 				'capability'       => 'edit_posts',
 				'show_option_all'  => __( 'Anyone', 'axle-review' ),
 				'selected'         => (int) $filters['created_by'],
 				'include_selected' => true,
 			)
 		);
-		submit_button( __( 'Filter', 'axle-review' ), '', 'axr-filter', false );
+		submit_button( __( 'Filter', 'axle-review' ), '', 'axle-rv-filter', false );
 	}
 
 	/**
@@ -704,12 +708,12 @@ final class LinksPage implements Service {
 		}
 
 		printf( '<div class="axle-scroll" tabindex="0" role="region" aria-label="%s">', esc_attr__( 'Link activity', 'axle-review' ) );
-		echo '<table class="widefat striped axr-activity"><thead><tr><th scope="col">' . esc_html__( 'When', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'What', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'Browser', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'IP address (anonymised)', 'axle-review' ) . '</th></tr></thead><tbody>';
+		echo '<table class="widefat striped axle-rv-activity"><thead><tr><th scope="col">' . esc_html__( 'When', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'What', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'Browser', 'axle-review' ) . '</th><th scope="col">' . esc_html__( 'IP address (anonymised)', 'axle-review' ) . '</th></tr></thead><tbody>';
 		foreach ( $events as $event ) {
 			$time = (int) strtotime( $event['created_at'] );
 			printf(
 				'<tr><td>%1$s</td><td>%2$s</td><td>%3$s</td><td>%4$s</td></tr>',
-				AxleUi::relative_time( $time ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+				wp_kses( AxleUi::relative_time( $time ), Html::allowed() ),
 				esc_html( $labels[ $event['type'] ] ?? $event['type'] ),
 				esc_html( $event['browser'] ),
 				esc_html( $event['ip'] )
@@ -719,7 +723,7 @@ final class LinksPage implements Service {
 	}
 
 	/**
-	 * Event labels.
+	 * Labels for the events in a link's activity, keyed by event type.
 	 *
 	 * @return array<string, string>
 	 */
@@ -735,6 +739,7 @@ final class LinksPage implements Service {
 			'reply_seen'    => __( 'Saw replies', 'axle-review' ),
 			'denied'        => __( 'Refused', 'axle-review' ),
 			'decision'      => __( 'Answered', 'axle-review' ),
+			'reminder'      => __( 'Reminder sent', 'axle-review' ),
 		);
 	}
 }
