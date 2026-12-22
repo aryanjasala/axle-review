@@ -194,7 +194,7 @@ final class Gate implements Service {
 	public static function launch_message( array $launch, \WP_Post $post ): string {
 		$message = sprintf(
 			/* translators: 1: launch name, 2: posts approved, 3: posts in the launch. */
-			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved.', 'axle-review' ),
+			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved, or revoke the launch to publish this post on its own.', 'axle-review' ),
 			(string) $launch['launch']['name'],
 			(int) $launch['ready'],
 			(int) $launch['total']

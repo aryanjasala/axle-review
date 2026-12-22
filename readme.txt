@@ -23,7 +23,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * A review-by date: the link shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder the day before.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
-* The link is shown once. Only a hash of it is stored.
+* The link is shown once. Only a hash of it is stored. The one exception is the minute between making a link or a launch and the page reloading: the address waits in a transient for the person who made it, and is deleted as soon as it is shown.
 * See when each link was opened, from which browser family, and how many notes came through it. Revoke one link or all of a post's links.
 * Links stop working when the post is published, made private or trashed, and when the person who created them is deleted. A **Pause all links** button turns every link off at once after a leak.
 
