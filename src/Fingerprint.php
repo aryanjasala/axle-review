@@ -50,7 +50,7 @@ final class Fingerprint {
 
 		return array(
 			'v'        => self::VERSION,
-			'hash'     => hash( 'sha256', (string) wp_json_encode( array( $legacy, $slug, $sched, $terms, $fields ) ) ),
+			'hash'     => self::combine( $legacy, $slug, $sched, $terms, $fields ),
 			'lhash'    => $legacy,
 			'title'    => $title,
 			'excerpt'  => $excerpt,
@@ -78,10 +78,43 @@ final class Fingerprint {
 			return false;
 		}
 		if ( isset( $old['lhash'] ) ) {
-			return hash_equals( (string) $old['hash'], (string) $latest['hash'] );
+			if ( hash_equals( (string) $old['hash'], (string) $latest['hash'] ) ) {
+				return true;
+			}
+
+			// Scheduling an approved draft is a step of publishing it, not an edit.
+			return self::newly_scheduled( $old, $latest )
+				&& hash_equals( (string) $old['hash'], self::combine( (string) $latest['lhash'], (string) ( $latest['slug'] ?? '' ), '', (array) ( $latest['terms'] ?? array() ), (array) ( $latest['fields'] ?? array() ) ) );
 		}
 
 		return hash_equals( (string) $old['hash'], (string) $latest['lhash'] );
+	}
+
+	/**
+	 * Whether a post that had no schedule now has a date set.
+	 *
+	 * @param array $old    Stored snapshot.
+	 * @param array $latest Snapshot of the post now.
+	 * @return bool
+	 */
+	private static function newly_scheduled( array $old, array $latest ): bool {
+		$now = (string) ( $latest['sched'] ?? '' );
+
+		return '' === (string) ( $old['sched'] ?? '' ) && '' !== $now && 'live' !== $now;
+	}
+
+	/**
+	 * The combined hash of a snapshot.
+	 *
+	 * @param string $legacy Hash of title, excerpt, image and blocks.
+	 * @param string $slug   Chosen slug.
+	 * @param string $sched  Schedule marker.
+	 * @param array  $terms  Term hashes.
+	 * @param array  $fields Field hashes.
+	 * @return string
+	 */
+	private static function combine( string $legacy, string $slug, string $sched, array $terms, array $fields ): string {
+		return hash( 'sha256', (string) wp_json_encode( array( $legacy, $slug, $sched, $terms, $fields ) ) );
 	}
 
 	/**
@@ -460,7 +493,7 @@ final class Fingerprint {
 				$result['meta'][] = 'slug';
 			}
 			// A post that went live on its own schedule is not an edit.
-			if ( ( $old['sched'] ?? '' ) !== ( $latest['sched'] ?? '' ) && 'live' !== ( $latest['sched'] ?? '' ) ) {
+			if ( ( $old['sched'] ?? '' ) !== ( $latest['sched'] ?? '' ) && 'live' !== ( $latest['sched'] ?? '' ) && ! self::newly_scheduled( $old, $latest ) ) {
 				$result['meta'][] = 'schedule';
 			}
 			foreach ( array(

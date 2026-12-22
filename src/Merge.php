@@ -151,7 +151,13 @@ final class Merge {
 			if ( $live_hashes === $base_hashes ) {
 				$out = array_merge( $out, $copy_blocks );
 			} elseif ( $copy_hashes === $base_hashes || $live_hashes === $copy_hashes ) {
-				$out = array_merge( $out, $live_blocks );
+				if ( count( $live_blocks ) === count( $copy_blocks ) ) {
+					foreach ( $live_blocks as $at => $live_block ) {
+						$out[] = self::with_notes( $live_block, $copy_blocks[ $at ] );
+					}
+				} else {
+					$out = array_merge( $out, $live_blocks );
+				}
 				if ( $copy_hashes === $base_hashes ) {
 					$kept += max( 1, count( $live_blocks ), count( $base_hashes ) );
 				}
@@ -161,7 +167,7 @@ final class Merge {
 					if ( $live_hashes[ $at ] === $base_hashes[ $at ] || $live_hashes[ $at ] === $copy_hashes[ $at ] ) {
 						$out[] = $copy_blocks[ $at ];
 					} elseif ( $copy_hashes[ $at ] === $base_hashes[ $at ] ) {
-						$out[] = $live_blocks[ $at ];
+						$out[] = self::with_notes( $live_blocks[ $at ], $copy_blocks[ $at ] );
 						++$kept;
 					} else {
 						$id          = 'block:' . count( $conflicts );
@@ -184,9 +190,9 @@ final class Merge {
 				$out         = array_merge( $out, $pick );
 			}
 
-			// The anchor block itself is the same on every side; the live one keeps its Notes.
+			// The anchor block itself is the same on every side. The live one stays, with the Notes of both sides.
 			if ( $anchor[1] < count( $l ) ) {
-				$out[] = $l[ $anchor[1] ];
+				$out[] = self::with_notes( $l[ $anchor[1] ], $c[ $anchor[2] ] );
 			}
 			$last = $anchor;
 		}
@@ -196,6 +202,44 @@ final class Merge {
 			'kept'      => $kept,
 			'conflicts' => $conflicts,
 		);
+	}
+
+	/**
+	 * A live block that also points to the Notes the copy's block has.
+	 *
+	 * Note IDs are not part of a block's hash, so a block both sides still have
+	 * can differ in them. Inner blocks are paired by position.
+	 *
+	 * @param array $live Live block, kept.
+	 * @param array $copy Block of the reviewed copy.
+	 * @return array
+	 */
+	private static function with_notes( array $live, array $copy ): array {
+		$from_copy = Anchor::note_ids( $copy );
+		$have      = Anchor::note_ids( $live );
+		$missing   = array_values( array_diff( $from_copy, $have ) );
+
+		if ( $missing ) {
+			$attrs    = isset( $live['attrs'] ) && is_array( $live['attrs'] ) ? $live['attrs'] : array();
+			$metadata = isset( $attrs['metadata'] ) && is_array( $attrs['metadata'] ) ? $attrs['metadata'] : array();
+			if ( $have ) {
+				$metadata['noteId'] = array_merge( $have, $missing );
+			} else {
+				$metadata['noteId'] = $copy['attrs']['metadata']['noteId'];
+			}
+			$attrs['metadata'] = $metadata;
+			$live['attrs']     = $attrs;
+		}
+
+		$inner_live = isset( $live['innerBlocks'] ) && is_array( $live['innerBlocks'] ) ? $live['innerBlocks'] : array();
+		$inner_copy = isset( $copy['innerBlocks'] ) && is_array( $copy['innerBlocks'] ) ? $copy['innerBlocks'] : array();
+		foreach ( $inner_live as $at => $inner ) {
+			if ( isset( $inner_copy[ $at ] ) && is_array( $inner ) && is_array( $inner_copy[ $at ] ) && ( $inner['blockName'] ?? null ) === ( $inner_copy[ $at ]['blockName'] ?? null ) ) {
+				$live['innerBlocks'][ $at ] = self::with_notes( $inner, $inner_copy[ $at ] );
+			}
+		}
+
+		return $live;
 	}
 
 	/**
