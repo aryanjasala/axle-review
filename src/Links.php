@@ -51,8 +51,8 @@ final class Links {
 		$max_views = max( 0, min( 100000, (int) ( $args['max_views'] ?? 0 ) ) );
 		// A launch derives each post's token from its own, so one address opens them all.
 		$token = isset( $args['token'] ) && is_string( $args['token'] ) && strlen( $args['token'] ) >= 40 && 1 === preg_match( '/^[A-Za-z0-9_-]+$/', $args['token'] ) ? $args['token'] : self::new_token();
-		// Sanitized like any text field, here and where a reviewer types it, so the two match.
-		$password = isset( $args['password'] ) ? sanitize_text_field( (string) $args['password'] ) : '';
+		// Kept exactly as typed: a password is only hashed here, never stored, shown or used as markup.
+		$password = isset( $args['password'] ) ? (string) $args['password'] : '';
 
 		$review_by = self::review_by_time( sanitize_text_field( (string) ( $args['review_by'] ?? '' ) ), time() + $expires );
 		if ( is_wp_error( $review_by ) ) {
