@@ -220,8 +220,9 @@ final class FingerprintTest extends ReviewTestCase {
 		$this->assertFalse( Fingerprint::same( $base, $slug ) );
 		$this->assertSame( array( 'slug' ), Fingerprint::compare( $base, $slug )['meta'] );
 
-		$late = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'future', 'post_date_gmt' => '2027-01-05 09:00:00' ) ) );
-		$this->assertSame( array( 'schedule' ), Fingerprint::compare( $base, $late )['meta'] );
+		$first = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'future', 'post_date_gmt' => '2027-01-05 09:00:00' ) ) );
+		$late  = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'future', 'post_date_gmt' => '2027-01-06 09:00:00' ) ) );
+		$this->assertSame( array( 'schedule' ), Fingerprint::compare( $first, $late )['meta'], 'Moving the date of a scheduled post is an edit.' );
 
 		$this->fields['_yoast_wpseo_metadesc'] = array( 'Buy now' );
 		$seo                                   = Fingerprint::of( $this->post( array( 'post_name' => 'spring', 'post_status' => 'draft' ) ) );

@@ -43,3 +43,18 @@
 	margin: 8px 0 16px;
 }
 
+
+.axle-rv-drafts {
+	max-width: 36em;
+	max-height: 16em;
+	overflow: auto;
+	padding: 4px 12px;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.axle-rv-drafts label {
+	display: block;
+	padding: 4px 0;
+	overflow-wrap: anywhere;
+}

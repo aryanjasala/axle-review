@@ -55,6 +55,8 @@ Every save of the post, and every change of the featured image or of a covered c
 
 ### The publish gate and approvals
 
+**Teams that must each approve** (Settings > Writing > Review > Publish gate, one per line, up to 10) makes the gate wait for one approval from every team, whatever the count above. A link belongs to a team when its label is the team's name, ignoring case and spaces at the ends, so give the Legal link the label `Legal`. Any one fresh approval from a link of a team covers it; two approvals from one team never cover another. An approval of an older version covers nothing when older approvals do not count. The gate message and the pre-publish panel name the teams still missing. Revoked links, and links given a new address with Ask again, keep their label and so their team.
+
 Settings > Writing > Review > Publish gate has **Approvals needed** (0 asks for none) and **Approvals of an older version of the post do not count** (on by default). The gate looks at the post as it will be after the save, so an approval does not cover an edit made in the same click that publishes. A revoked link's approval never counts. Too few approvals returns the error `axle_review_approvals_missing`, HTTP 409. Users with the override capability can publish anyway with a reason, which is logged as a resolved note on the post. Nothing changes while the gate is off.
 
 ## What changed since your last visit
@@ -188,9 +190,13 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_publish_when_horizon` | `( int $seconds )`. How far ahead a post can be armed. Default 30 days, between 1 hour and 1 year |
 | `axle_review_publish_cancelled_subject` | `( string $subject, WP_Post $post, string $reason )`. The subject of the email sent when an armed post did not publish |
 | `axle_review_publish_cancelled_message` | `( string $message, WP_Post $post, string $reason )`. The body of that email |
+| `axle_review_launch_draft_limit` | `( int $limit )`. How many of the most recently edited drafts the Make a launch form lists. Default 100, between 10 and 500 |
+| `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
+| `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
 | `axle_review_change_merge_plan` | `( array $plan, WP_Post $copy, WP_Post $original )`. What publishing will keep and which parts clash: `kept`, `conflicts`, `open`, `keep`, `parts` |
 | `axle_review_snapshot_text_limit` | `( int $limit )`. Characters of each block kept in a went-live snapshot. Default 400 |
 | `axle_review_snapshot_max_blocks` | `( int $max )`. Blocks kept in a snapshot. Default 400 |
+| `axle_review_record_went_live` | `( bool $record, WP_Post $post )`. Whether the text of a post is kept as it goes live. Default true only for a post that had a review link |
 | `axle_review_went_live_report` | `( array $report, WP_Post $post )`. The report of what went live next to what was approved |
 | `axle_review_launch_max_posts` | `( int $max )`. Posts in one launch. Default 50, at least 2 |
 | `axle_review_launch_holds` | `( bool $hold, WP_Post $post )`. Whether an unapproved launch holds back its posts at the gate. Default true |
@@ -228,6 +234,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_gate_message` | `( string $message, int $count, WP_Post $post )`. The error and notice text |
 | `axle_review_state_text` | `( string $text, array $counts )`. The one-line review state, such as "2 of 3 approved". Empty when nobody was asked |
 | `axle_review_gate_min_approvals` | `( int $required )`. Approvals the gate wants. Default from the setting, 0, clamped to 0 to 20 |
+| `axle_review_gate_required_teams` | `( string[] $teams, WP_Post|null $post )`. The teams that must each approve. Default from the setting, at most 10 names of at most 40 characters. An empty list asks for none |
 | `axle_review_gate_fresh_only` | `( bool $fresh_only )`. Whether approvals of an older version stop counting. Default from the setting, true |
 | `axle_review_gate_approvals_message` | `( string $message, array $count, WP_Post $post )`. The error and notice text when approvals are missing |
 | `axle_review_link_can_decide` | `( bool $allowed, array $link )`. Whether a link may approve or ask for changes. Default: the link lets the reviewer leave notes |

@@ -23,7 +23,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * A review-by date: the link shows as overdue when nobody answered in time, the editor lists unanswered reviews before you publish, and a reviewer with an email address gets one reminder the day before.
 * The code and password pages are WordPress's own login screen: the same box, buttons and site icon. Step 1 shows the address with its middle hidden and one button. Step 2 shows the code field and "Send a new code". A second click does not make the first email useless.
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
-* The link is shown once. Only a hash of it is stored.
+* The link is shown once. Only a hash of it is stored. The one exception is the minute between making a link or a launch and the page reloading: the address waits in a transient for the person who made it, and is deleted as soon as it is shown.
 * See when each link was opened, from which browser family, and how many notes came through it. Revoke one link or all of a post's links.
 * Publish when approved: set a time on a draft and it goes live then by itself, but only if the publish gate passes and the post is approved at that moment. If not, it stays a draft and you get an email with the reason.
 * Links stop working when the post is published, made private or trashed, and when the person who created them is deleted. A **Pause all links** button turns every link off at once after a leak.
@@ -60,7 +60,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * A reviewer's note is a core Note on the block they clicked, with their name. If an editor has the post open, the note shows up on its block within seconds, and saving the older copy does not drop it.
 * **Dashboard > Notes**: every note on the site, and the Review links you shared, in one menu item. Unresolved, On my posts, From reviewers, Resolved, All, Review links, and Mentions me on WordPress 7.1 and later, with the filters next to Bulk actions as on Comments. Reply, resolve and reopen from the list, or open the note in the editor.
 * A **Notes** column on the posts list with the open notes per post.
-* **Publish gate** (off by default): a post with open notes cannot be published or scheduled until they are resolved. You can also ask for a number of approvals, and choose whether an approval of an older version still counts. Editors can publish anyway with a reason, which is added as a reply to each open note, or as a note on the post when only approvals are missing.
+* **Publish gate** (off by default): a post with open notes cannot be published or scheduled until they are resolved. You can also ask for a number of approvals, name the teams (Legal, Client) that must each approve, and choose whether an approval of an older version still counts. Editors can publish anyway with a reason, which is added as a reply to each open note, or as a note on the post when only approvals are missing.
 * **Alerts**: each user picks instant email, an hourly or daily digest, or nothing, for reviewer notes on their posts and replies to notes they started. Digests list mentions too. A Slack webhook can get a message for each reviewer note and each publish past the gate.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.

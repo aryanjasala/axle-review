@@ -454,7 +454,7 @@ final class Approvals implements Service {
 	 *
 	 * @param \WP_Post   $post      Post, as it will be after the save.
 	 * @param array|null $current   Snapshot of that post.
-	 * @return array{required: int, counted: int, approved: int, outdated: int, fresh_only: bool, met: bool}
+	 * @return array{required: int, counted: int, approved: int, outdated: int, fresh_only: bool, teams: string[], missing: string[], met: bool}
 	 */
 	public function gate_count( \WP_Post $post, ?array $current = null ): array {
 		$required   = self::required_approvals();
@@ -462,6 +462,8 @@ final class Approvals implements Service {
 		$current    = $current ? $current : Fingerprint::of( $post );
 		$approved   = 0;
 		$outdated   = 0;
+		$teams      = self::required_teams( $post );
+		$covered    = array();
 
 		foreach ( $this->links->for_post( (int) $post->ID ) as $link ) {
 			if ( self::APPROVED !== $link['decision'] || 'revoked' === $link['status'] ) {
@@ -469,13 +471,18 @@ final class Approvals implements Service {
 			}
 
 			++$approved;
-			$old = Fingerprint::decode( (string) $link['decision_snapshot'] );
-			if ( ! Fingerprint::same( $old, $current ) ) {
+			$old   = Fingerprint::decode( (string) $link['decision_snapshot'] );
+			$fresh = Fingerprint::same( $old, $current );
+			if ( ! $fresh ) {
 				++$outdated;
+			}
+			if ( $fresh || ! $fresh_only ) {
+				$covered[ self::team_key( (string) $link['label'] ) ] = true;
 			}
 		}
 
 		$counted = $fresh_only ? $approved - $outdated : $approved;
+		$missing = array_values( array_filter( $teams, static fn( $team ): bool => ! isset( $covered[ self::team_key( $team ) ] ) ) );
 
 		return array(
 			'required'   => $required,
@@ -483,8 +490,42 @@ final class Approvals implements Service {
 			'approved'   => $approved,
 			'outdated'   => $outdated,
 			'fresh_only' => $fresh_only,
-			'met'        => $counted >= $required,
+			'teams'      => $teams,
+			'missing'    => $missing,
+			'met'        => $counted >= $required && ! $missing,
 		);
+	}
+
+	/**
+	 * The teams that must each approve before the gate lets a post out.
+	 *
+	 * A link belongs to a team when its label is the team's name, ignoring case
+	 * and spaces at the ends. One fresh approval from any link of a team covers it.
+	 *
+	 * @param \WP_Post|null $post Post the list is for.
+	 * @return string[]
+	 */
+	public static function required_teams( ?\WP_Post $post = null ): array {
+		$settings = get_option( Settings::OPTION, array() );
+		$teams    = Settings::clean_teams( is_array( $settings ) ? ( $settings['gate_teams'] ?? array() ) : array() );
+
+		/**
+		 * Filters the teams that must each approve before a post is published.
+		 *
+		 * @param string[]      $teams Team names, from Settings > Writing > Review. Empty asks for none.
+		 * @param \WP_Post|null $post  The post, when there is one.
+		 */
+		return Settings::clean_teams( apply_filters( 'axle_review_gate_required_teams', $teams, $post ) );
+	}
+
+	/**
+	 * A team name as compared with a link label.
+	 *
+	 * @param string $name Name or label.
+	 * @return string
+	 */
+	public static function team_key( string $name ): string {
+		return mb_strtolower( trim( $name ) );
 	}
 
 	/**

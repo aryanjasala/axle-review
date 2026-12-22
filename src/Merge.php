@@ -23,7 +23,12 @@ final class Merge {
 	/**
 	 * Longest list of top-level blocks (base size times the other side) worth aligning.
 	 */
-	private const MAX_CELLS = 4000000;
+	private const MAX_CELLS = 1000000;
+
+	/**
+	 * Content this long, all three versions together, is worth remembering for a few minutes.
+	 */
+	private const CACHE_FROM = 20000;
 
 	/**
 	 * A hash of a block and its inner blocks.
@@ -67,6 +72,33 @@ final class Merge {
 	 * @return array{content: string, kept: int, conflicts: array<int, array{id: string, live: string, copy: string}>}|null Null when the lists are too long to align.
 	 */
 	public static function content( string $base, string $live, string $copy, array $choices = array() ): ?array {
+		if ( strlen( $base ) + strlen( $live ) + strlen( $copy ) < self::CACHE_FROM ) {
+			return self::align( $base, $live, $copy, $choices );
+		}
+
+		// A long page is aligned once, not on every editor load and every publish check.
+		$key    = 'c' . md5( $base . "\0" . $live . "\0" . $copy . "\0" . (string) wp_json_encode( $choices ) );
+		$cached = wp_cache_get( $key, 'axle_review_merge' );
+		if ( is_array( $cached ) && array_key_exists( 'result', $cached ) ) {
+			return $cached['result'];
+		}
+
+		$result = self::align( $base, $live, $copy, $choices );
+		wp_cache_set( $key, array( 'result' => $result ), 'axle_review_merge', 5 * MINUTE_IN_SECONDS );
+
+		return $result;
+	}
+
+	/**
+	 * Does the work of content().
+	 *
+	 * @param string               $base    Content when the copy was made.
+	 * @param string               $live    Content of the live post now.
+	 * @param string               $copy    Content of the reviewed copy.
+	 * @param array<string,string> $choices Conflict id => "live" or "copy".
+	 * @return array{content: string, kept: int, conflicts: array<int, array{id: string, live: string, copy: string}>}|null
+	 */
+	private static function align( string $base, string $live, string $copy, array $choices ): ?array {
 		$b = self::top_level( $base );
 		$l = self::top_level( $live );
 		$c = self::top_level( $copy );
@@ -75,7 +107,15 @@ final class Merge {
 		$lh = array_map( array( self::class, 'deep_hash' ), $l );
 		$ch = array_map( array( self::class, 'deep_hash' ), $c );
 
-		if ( count( $bh ) * max( count( $lh ), count( $ch ), 1 ) > self::MAX_CELLS ) {
+		/**
+		 * Filters the largest block-list table the merge will build, base blocks
+		 * times the longer of the other two lists. Past it, publishing a change
+		 * falls back to replacing the live page.
+		 *
+		 * @param int $cells Default 1,000,000, between 10,000 and 4,000,000.
+		 */
+		$max_cells = max( 10000, min( 4000000, (int) apply_filters( 'axle_review_merge_max_cells', self::MAX_CELLS ) ) );
+		if ( count( $bh ) * max( count( $lh ), count( $ch ), 1 ) > $max_cells ) {
 			return null;
 		}
 
@@ -111,7 +151,13 @@ final class Merge {
 			if ( $live_hashes === $base_hashes ) {
 				$out = array_merge( $out, $copy_blocks );
 			} elseif ( $copy_hashes === $base_hashes || $live_hashes === $copy_hashes ) {
-				$out = array_merge( $out, $live_blocks );
+				if ( count( $live_blocks ) === count( $copy_blocks ) ) {
+					foreach ( $live_blocks as $at => $live_block ) {
+						$out[] = self::with_notes( $live_block, $copy_blocks[ $at ] );
+					}
+				} else {
+					$out = array_merge( $out, $live_blocks );
+				}
 				if ( $copy_hashes === $base_hashes ) {
 					$kept += max( 1, count( $live_blocks ), count( $base_hashes ) );
 				}
@@ -121,7 +167,7 @@ final class Merge {
 					if ( $live_hashes[ $at ] === $base_hashes[ $at ] || $live_hashes[ $at ] === $copy_hashes[ $at ] ) {
 						$out[] = $copy_blocks[ $at ];
 					} elseif ( $copy_hashes[ $at ] === $base_hashes[ $at ] ) {
-						$out[] = $live_blocks[ $at ];
+						$out[] = self::with_notes( $live_blocks[ $at ], $copy_blocks[ $at ] );
 						++$kept;
 					} else {
 						$id          = 'block:' . count( $conflicts );
@@ -144,9 +190,9 @@ final class Merge {
 				$out         = array_merge( $out, $pick );
 			}
 
-			// The anchor block itself is the same on every side; the live one keeps its Notes.
+			// The anchor block itself is the same on every side. The live one stays, with the Notes of both sides.
 			if ( $anchor[1] < count( $l ) ) {
-				$out[] = $l[ $anchor[1] ];
+				$out[] = self::with_notes( $l[ $anchor[1] ], $c[ $anchor[2] ] );
 			}
 			$last = $anchor;
 		}
@@ -156,6 +202,44 @@ final class Merge {
 			'kept'      => $kept,
 			'conflicts' => $conflicts,
 		);
+	}
+
+	/**
+	 * A live block that also points to the Notes the copy's block has.
+	 *
+	 * Note IDs are not part of a block's hash, so a block both sides still have
+	 * can differ in them. Inner blocks are paired by position.
+	 *
+	 * @param array $live Live block, kept.
+	 * @param array $copy Block of the reviewed copy.
+	 * @return array
+	 */
+	private static function with_notes( array $live, array $copy ): array {
+		$from_copy = Anchor::note_ids( $copy );
+		$have      = Anchor::note_ids( $live );
+		$missing   = array_values( array_diff( $from_copy, $have ) );
+
+		if ( $missing ) {
+			$attrs    = isset( $live['attrs'] ) && is_array( $live['attrs'] ) ? $live['attrs'] : array();
+			$metadata = isset( $attrs['metadata'] ) && is_array( $attrs['metadata'] ) ? $attrs['metadata'] : array();
+			if ( $have ) {
+				$metadata['noteId'] = array_merge( $have, $missing );
+			} else {
+				$metadata['noteId'] = $copy['attrs']['metadata']['noteId'];
+			}
+			$attrs['metadata'] = $metadata;
+			$live['attrs']     = $attrs;
+		}
+
+		$inner_live = isset( $live['innerBlocks'] ) && is_array( $live['innerBlocks'] ) ? $live['innerBlocks'] : array();
+		$inner_copy = isset( $copy['innerBlocks'] ) && is_array( $copy['innerBlocks'] ) ? $copy['innerBlocks'] : array();
+		foreach ( $inner_live as $at => $inner ) {
+			if ( isset( $inner_copy[ $at ] ) && is_array( $inner ) && is_array( $inner_copy[ $at ] ) && ( $inner['blockName'] ?? null ) === ( $inner_copy[ $at ]['blockName'] ?? null ) ) {
+				$live['innerBlocks'][ $at ] = self::with_notes( $inner, $inner_copy[ $at ] );
+			}
+		}
+
+		return $live;
 	}
 
 	/**

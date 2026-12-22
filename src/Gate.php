@@ -175,7 +175,7 @@ final class Gate implements Service {
 	 * @return array|null Null when no approvals are required or enough are there.
 	 */
 	public function approvals_missing( \WP_Post $post ): ?array {
-		if ( ! $this->approvals || Approvals::required_approvals() <= 0 ) {
+		if ( ! $this->approvals || ( Approvals::required_approvals() <= 0 && ! Approvals::required_teams( $post ) ) ) {
 			return null;
 		}
 
@@ -194,7 +194,7 @@ final class Gate implements Service {
 	public static function launch_message( array $launch, \WP_Post $post ): string {
 		$message = sprintf(
 			/* translators: 1: launch name, 2: posts approved, 3: posts in the launch. */
-			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved.', 'axle-review' ),
+			__( 'This post is part of the launch "%1$s", and only %2$d of its %3$d posts are approved. Publish it once the whole launch is approved, or revoke the launch to publish this post on its own.', 'axle-review' ),
 			(string) $launch['launch']['name'],
 			(int) $launch['ready'],
 			(int) $launch['total']
@@ -226,6 +226,21 @@ final class Gate implements Service {
 			(int) $count['counted'],
 			(int) $count['required']
 		);
+		if ( ! empty( $count['missing'] ) ) {
+			$message = sprintf(
+				/* translators: %s: team names, such as "Legal, Client". */
+				__( 'Waiting for approval from: %s.', 'axle-review' ),
+				implode( ', ', (array) $count['missing'] )
+			);
+			if ( (int) $count['required'] > (int) $count['counted'] ) {
+				$message .= ' ' . sprintf(
+					/* translators: 1: approvals the post has, 2: approvals needed. */
+					__( 'It also has %1$d of %2$d approvals it needs.', 'axle-review' ),
+					(int) $count['counted'],
+					(int) $count['required']
+				);
+			}
+		}
 		if ( (int) $count['outdated'] > 0 && ! empty( $count['fresh_only'] ) ) {
 			$message .= ' ' . sprintf(
 				/* translators: %d: number of approvals that were given to an older version. */
@@ -566,13 +581,20 @@ final class Gate implements Service {
 					'comment_author'       => $user->display_name,
 					'comment_author_email' => $user->user_email,
 					'comment_content'      => esc_html(
-						sprintf(
-							/* translators: 1: approvals counted, 2: approvals needed, 3: reason. */
-							__( 'Published with %1$d of %2$d approvals. Reason: %3$s', 'axle-review' ),
-							(int) $approvals['counted'],
-							(int) $approvals['required'],
-							$reason
-						)
+						! empty( $approvals['missing'] )
+							? sprintf(
+								/* translators: 1: team names, such as "Legal, Client", 2: reason. */
+								__( 'Published without approval from: %1$s. Reason: %2$s', 'axle-review' ),
+								implode( ', ', (array) $approvals['missing'] ),
+								$reason
+							)
+							: sprintf(
+								/* translators: 1: approvals counted, 2: approvals needed, 3: reason. */
+								__( 'Published with %1$d of %2$d approvals. Reason: %3$s', 'axle-review' ),
+								(int) $approvals['counted'],
+								(int) $approvals['required'],
+								$reason
+							)
 					),
 				)
 			)
