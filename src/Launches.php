@@ -317,10 +317,11 @@ final class Launches implements Service {
 	 * its approval is judged as it stood when it went live). The launch is
 	 * approved only when every post is approved or live-and-approved.
 	 *
-	 * @param array $launch Launch.
+	 * @param array  $launch Launch.
+	 * @param string $token  The launch token, to tell whether each post's own link still opens from it. Empty skips that check.
 	 * @return array{approved: bool, total: int, ready: int, posts: array<int, array>, text: string}
 	 */
-	public function state( array $launch ): array {
+	public function state( array $launch, string $token = '' ): array {
 		$posts = array();
 		$ready = 0;
 
@@ -334,9 +335,13 @@ final class Launches implements Service {
 				'state'  => 'waiting',
 				'live'   => false,
 				'status' => $post instanceof \WP_Post ? (string) $post->post_status : 'gone',
+				'open'   => $link && 'active' === $link['status'] && ( '' === $token || hash_equals( (string) $link['token_hash'], Links::hash( self::member_token( $token, (int) $member['post'] ) ) ) ),
 			);
 
 			if ( ! $post instanceof \WP_Post ) {
+				$item['state'] = 'gone';
+			} elseif ( in_array( $post->post_status, array( 'trash', 'private' ), true ) ) {
+				// Out of the reviewer's reach, but not published.
 				$item['state'] = 'gone';
 			} elseif ( $link ) {
 				$item['live'] = in_array( $post->post_status, Links::dead_statuses(), true );
@@ -412,8 +417,13 @@ final class Launches implements Service {
 	 * @return array[]
 	 */
 	public function for_post( int $post_id ): array {
+		global $wpdb;
+
+		// Members are JSON, so ask for the rows that name the post instead of reading the newest few and filtering them.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Always the live rows.
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE members LIKE %s ORDER BY id DESC LIMIT 100', Schema::launches_table(), '%' . $wpdb->esc_like( '"post":' . $post_id . ',' ) . '%' ), ARRAY_A );
 		$found = array();
-		foreach ( $this->all( 200 ) as $launch ) {
+		foreach ( array_map( array( self::class, 'normalize' ), (array) $rows ) as $launch ) {
 			if ( in_array( $post_id, array_column( $launch['members'], 'post' ), true ) ) {
 				$found[] = $launch;
 			}
