@@ -581,13 +581,20 @@ final class Gate implements Service {
 					'comment_author'       => $user->display_name,
 					'comment_author_email' => $user->user_email,
 					'comment_content'      => esc_html(
-						sprintf(
-							/* translators: 1: approvals counted, 2: approvals needed, 3: reason. */
-							__( 'Published with %1$d of %2$d approvals. Reason: %3$s', 'axle-review' ),
-							(int) $approvals['counted'],
-							(int) $approvals['required'],
-							$reason
-						)
+						! empty( $approvals['missing'] )
+							? sprintf(
+								/* translators: 1: team names, such as "Legal, Client", 2: reason. */
+								__( 'Published without approval from: %1$s. Reason: %2$s', 'axle-review' ),
+								implode( ', ', (array) $approvals['missing'] ),
+								$reason
+							)
+							: sprintf(
+								/* translators: 1: approvals counted, 2: approvals needed, 3: reason. */
+								__( 'Published with %1$d of %2$d approvals. Reason: %3$s', 'axle-review' ),
+								(int) $approvals['counted'],
+								(int) $approvals['required'],
+								$reason
+							)
 					),
 				)
 			)
