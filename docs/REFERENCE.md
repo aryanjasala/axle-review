@@ -176,9 +176,12 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_fingerprint_fields` | `( string[] $keys, WP_Post $post )`. Custom fields an approval covers, besides the page template, the Yoast and Rank Math SEO fields and fields registered with `show_in_rest` |
 | `axle_review_fingerprint_taxonomies` | `( string[] $names, WP_Post $post )`. Taxonomies whose terms an approval covers. Default the public ones |
 | `axle_review_change_merge_live_edits` | `( bool $merge, WP_Post $copy, WP_Post $original )`. Whether publishing a change keeps edits made to the live page meanwhile. False asks to replace or cancel. Default true |
+| `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
+| `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
 | `axle_review_change_merge_plan` | `( array $plan, WP_Post $copy, WP_Post $original )`. What publishing will keep and which parts clash: `kept`, `conflicts`, `open`, `keep`, `parts` |
 | `axle_review_snapshot_text_limit` | `( int $limit )`. Characters of each block kept in a went-live snapshot. Default 400 |
 | `axle_review_snapshot_max_blocks` | `( int $max )`. Blocks kept in a snapshot. Default 400 |
+| `axle_review_record_went_live` | `( bool $record, WP_Post $post )`. Whether the text of a post is kept as it goes live. Default true only for a post that had a review link |
 | `axle_review_went_live_report` | `( array $report, WP_Post $post )`. The report of what went live next to what was approved |
 | `axle_review_launch_max_posts` | `( int $max )`. Posts in one launch. Default 50, at least 2 |
 | `axle_review_launch_holds` | `( bool $hold, WP_Post $post )`. Whether an unapproved launch holds back its posts at the gate. Default true |

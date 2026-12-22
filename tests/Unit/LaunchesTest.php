@@ -83,4 +83,28 @@ final class LaunchesTest extends ReviewTestCase {
 
 		$this->assertSame( 'axle_review_launch_posts', $result->get_error_code() );
 	}
+
+	public function test_a_deleted_draft_does_not_count_toward_a_launch(): void {
+		$posts = array(
+			array( 'state' => 'approved' ),
+			array( 'state' => 'gone' ),
+			array( 'state' => 'waiting' ),
+		);
+
+		$this->assertSame( 2, Launches::counted( $posts ) );
+		$this->assertSame( 0, Launches::counted( array( array( 'state' => 'gone' ) ) ) );
+	}
+
+	public function test_the_gate_message_names_the_way_out(): void {
+		$message = Gate::launch_message(
+			array(
+				'launch' => array( 'name' => 'Spring' ),
+				'ready'  => 1,
+				'total'  => 2,
+			),
+			new \WP_Post( array( 'ID' => 12 ) )
+		);
+
+		$this->assertStringContainsString( 'revoke the launch', $message );
+	}
 }
