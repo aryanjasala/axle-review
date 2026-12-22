@@ -23,7 +23,7 @@ final class Settings {
 	/**
 	 * The stored settings merged with the defaults.
 	 *
-	 * @return array{gate_enabled: bool, gate_post_types: string[], gate_guest_notes: bool, gate_orphans: bool, default_expiry: int, default_max_views: int, guest_sees_others: bool, gate_min_approvals: int, gate_fresh_only: bool}
+	 * @return array{gate_enabled: bool, gate_post_types: string[], gate_guest_notes: bool, gate_orphans: bool, default_expiry: int, default_max_views: int, guest_sees_others: bool, gate_min_approvals: int, gate_fresh_only: bool, gate_teams: string[]}
 	 */
 	public function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -71,6 +71,7 @@ final class Settings {
 			'guest_sees_others'  => false,
 			'gate_min_approvals' => 0,
 			'gate_fresh_only'    => true,
+			'gate_teams'         => array(),
 		);
 	}
 
@@ -78,7 +79,7 @@ final class Settings {
 	 * Cleans a settings array.
 	 *
 	 * @param mixed $input Raw settings.
-	 * @return array{gate_enabled: bool, gate_post_types: string[], gate_guest_notes: bool, gate_orphans: bool, default_expiry: int, default_max_views: int, guest_sees_others: bool, gate_min_approvals: int, gate_fresh_only: bool}
+	 * @return array{gate_enabled: bool, gate_post_types: string[], gate_guest_notes: bool, gate_orphans: bool, default_expiry: int, default_max_views: int, guest_sees_others: bool, gate_min_approvals: int, gate_fresh_only: bool, gate_teams: string[]}
 	 */
 	public static function sanitize( $input ): array {
 		$input    = is_array( $input ) ? $input : array();
@@ -95,7 +96,27 @@ final class Settings {
 			'guest_sees_others'  => ! empty( $input['guest_sees_others'] ),
 			'gate_min_approvals' => max( 0, min( 20, (int) ( $input['gate_min_approvals'] ?? 0 ) ) ),
 			'gate_fresh_only'    => isset( $input['gate_fresh_only'] ) ? (bool) $input['gate_fresh_only'] : $defaults['gate_fresh_only'],
+			'gate_teams'         => self::clean_teams( $input['gate_teams'] ?? array() ),
 		);
+	}
+
+	/**
+	 * Cleans a list of team names, from an array or from text with one per line.
+	 *
+	 * @param mixed $input Raw list.
+	 * @return string[] At most 10 names of at most 40 characters, without repeats (case aside).
+	 */
+	public static function clean_teams( $input ): array {
+		$items = is_array( $input ) ? $input : preg_split( '/[\r\n]+/', (string) $input );
+		$teams = array();
+		foreach ( (array) $items as $item ) {
+			$name = mb_substr( trim( sanitize_text_field( (string) $item ) ), 0, 40 );
+			if ( '' !== $name && ! isset( $teams[ mb_strtolower( $name ) ] ) ) {
+				$teams[ mb_strtolower( $name ) ] = $name;
+			}
+		}
+
+		return array_slice( array_values( $teams ), 0, 10 );
 	}
 
 	/**
