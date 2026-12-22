@@ -682,13 +682,37 @@ final class Links {
 		}
 
 		$token = self::new_token();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-		$wpdb->update( Schema::links_table(), array( 'token_hash' => self::hash( $token ) ), array( 'id' => $id ) );
+		$this->set_token( $id, $token );
 
 		return array(
 			'token' => $token,
 			'url'   => self::url( $token ),
 		);
+	}
+
+	/**
+	 * Makes a token the one that opens a link. The old one stops working.
+	 *
+	 * @param int    $id    Link ID.
+	 * @param string $token Token from new_token().
+	 */
+	public function set_token( int $id, string $token ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$wpdb->update( Schema::links_table(), array( 'token_hash' => self::hash( $token ) ), array( 'id' => $id ) );
+	}
+
+	/**
+	 * Lets a link's reminder be tried again, after the email could not be sent.
+	 *
+	 * @param int $id Link ID.
+	 */
+	public function release_reminder( int $id ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET reminded_at = NULL WHERE id = %d', Schema::links_table(), $id ) );
 	}
 
 	/**
