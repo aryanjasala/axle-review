@@ -657,8 +657,9 @@ final class Access {
 			return new \WP_Error( 'axle_review_locked', self::wait_message() );
 		}
 
-		$password = sanitize_text_field( $password );
-		if ( '' !== $password && wp_check_password( $password, (string) $link['password_hash'] ) ) {
+		// As typed first. Links made while passwords were run through sanitize_text_field() hold the cleaned form, so that is tried too.
+		$cleaned = sanitize_text_field( $password );
+		if ( '' !== $password && ( wp_check_password( $password, (string) $link['password_hash'] ) || ( '' !== $cleaned && $cleaned !== $password && wp_check_password( $cleaned, (string) $link['password_hash'] ) ) ) ) {
 			$this->clear_fails( $link_id );
 			return true;
 		}

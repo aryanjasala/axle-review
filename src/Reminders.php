@@ -105,10 +105,14 @@ final class Reminders implements Service {
 			return false;
 		}
 
-		$rotated = $this->links->rotate_token( (int) $link['id'] );
-		if ( is_wp_error( $rotated ) ) {
+		$current = $this->links->get( (int) $link['id'] );
+		if ( ! $current || 'active' !== $current['status'] ) {
 			return false;
 		}
+
+		// The new token only replaces the old one once the email is out, so a failed send never leaves the reviewer without a working link.
+		$token = Links::new_token();
+		$url   = Links::url( $token );
 
 		$post    = get_post( (int) $link['post_id'] );
 		$creator = (int) $link['created_by'] ? get_userdata( (int) $link['created_by'] ) : false;
@@ -126,7 +130,7 @@ final class Reminders implements Service {
 			$asker,
 			$title,
 			$by,
-			$rotated['url'],
+			$url,
 			$until
 		);
 
@@ -134,7 +138,10 @@ final class Reminders implements Service {
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One reminder per link, to its reviewer.
 		$mailed = (bool) wp_mail( $to, Alerts::subject( $subject, 'reminder', $context ), Alerts::message( $message, 'reminder', $context ) );
 		if ( $mailed ) {
+			$this->links->set_token( (int) $link['id'], $token );
 			$this->events->add( (int) $link['id'], 'reminder' );
+		} else {
+			$this->links->release_reminder( (int) $link['id'] );
 		}
 
 		/**

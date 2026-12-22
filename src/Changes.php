@@ -422,7 +422,7 @@ final class Changes implements Service {
 		set_transient( $lock, 1, MINUTE_IN_SECONDS );
 
 		try {
-			$result = $this->merge( $copy, $original, $user_id, $overwrite ? $plan['keep_fields'] : $plan['keep'], $overwrite ? array() : $plan['parts'] );
+			$result = $this->merge( $copy, $original, $user_id, $overwrite ? array() : $plan['keep'], $overwrite ? array() : $plan['parts'] );
 		} finally {
 			delete_transient( $lock );
 		}
@@ -476,8 +476,8 @@ final class Changes implements Service {
 			$plan['conflicts'][] = array(
 				'id'    => 'field:' . $key,
 				'label' => (string) ( $labels[0] ?? $key ),
-				'live'  => '',
-				'copy'  => '',
+				'live'  => self::field_text( (int) $original->ID, (string) $key ),
+				'copy'  => self::field_text( (int) $copy->ID, (string) $key ),
 			);
 		}
 
@@ -810,6 +810,28 @@ final class Changes implements Service {
 		}
 
 		return $meta;
+	}
+
+	/**
+	 * A custom field's value as short text, to show next to its conflict.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 * @return string
+	 */
+	public static function field_text( int $post_id, string $key ): string {
+		$values = array_map( 'maybe_unserialize', (array) get_post_meta( $post_id, $key, false ) );
+		$parts  = array_map( static fn( $value ): string => is_scalar( $value ) ? (string) $value : (string) wp_json_encode( $value ), $values );
+		$text   = trim( implode( ', ', $parts ) );
+
+		/**
+		 * Filters how many characters of a custom field's value the live-edits dialog shows.
+		 *
+		 * @param int $length Default 120, between 20 and 1000.
+		 */
+		$length = max( 20, min( 1000, (int) apply_filters( 'axle_review_conflict_value_length', 120 ) ) );
+
+		return function_exists( 'mb_strimwidth' ) ? mb_strimwidth( $text, 0, $length, '...' ) : substr( $text, 0, $length );
 	}
 
 	/**
