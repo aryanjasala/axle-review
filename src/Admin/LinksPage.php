@@ -278,7 +278,7 @@ final class LinksPage implements Service {
 				'expires'     => isset( $_POST['expires'] ) ? absint( $_POST['expires'] ) : $this->settings->default_expiry(),
 				'max_views'   => isset( $_POST['max_views'] ) ? absint( $_POST['max_views'] ) : 0,
 				'email'       => isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '',
-				'password'    => isset( $_POST['password'] ) ? sanitize_text_field( wp_unslash( $_POST['password'] ) ) : '',
+				'password'    => isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A password is only hashed, as wp-login.php does.
 				'allow_notes' => ! empty( $_POST['allow_notes'] ),
 				'share_notes' => ! empty( $_POST['share_notes'] ),
 				'review_by'   => isset( $_POST['review_by'] ) ? sanitize_text_field( wp_unslash( $_POST['review_by'] ) ) : '',

@@ -112,7 +112,7 @@ final class LaunchView implements Service {
 	 * @return string HTML.
 	 */
 	private function body( array $launch, string $token ): string {
-		$state  = $this->launches->state( $launch );
+		$state  = $this->launches->state( $launch, $token );
 		$labels = array(
 			'approved' => __( 'Approved', 'axle-review' ),
 			'edited'   => __( 'Edited since approval', 'axle-review' ),
@@ -127,7 +127,7 @@ final class LaunchView implements Service {
 		foreach ( $state['posts'] as $item ) {
 			$label = $item['live'] ? __( 'Already live', 'axle-review' ) : ( $labels[ $item['state'] ] ?? '' );
 			$html .= '<li><strong>' . esc_html( '' === $item['title'] ? __( '(no title)', 'axle-review' ) : $item['title'] ) . '</strong><br>' . esc_html( $label );
-			if ( ! $item['live'] && 'gone' !== $item['state'] ) {
+			if ( ! $item['live'] && 'gone' !== $item['state'] && $item['open'] ) {
 				$html .= ' <a class="button" href="' . esc_url( Links::url( Launches::member_token( $token, (int) $item['post'] ) ) ) . '">' . esc_html__( 'Open', 'axle-review' ) . '</a>';
 			}
 			$html .= '</li>';
