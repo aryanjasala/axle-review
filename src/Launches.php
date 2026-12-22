@@ -355,7 +355,7 @@ final class Launches implements Service {
 			$posts[] = $item;
 		}
 
-		$total = count( $posts );
+		$total = self::counted( $posts );
 
 		return array(
 			'approved' => $total > 0 && $ready === $total,
@@ -369,6 +369,17 @@ final class Launches implements Service {
 				$total
 			),
 		);
+	}
+
+	/**
+	 * How many posts of a launch count toward it: every post still on the site.
+	 * A deleted draft cannot be approved, so it does not hold the others back.
+	 *
+	 * @param array[] $posts Post items from state().
+	 * @return int
+	 */
+	public static function counted( array $posts ): int {
+		return count( array_filter( $posts, static fn( $item ): bool => 'gone' !== ( $item['state'] ?? '' ) ) );
 	}
 
 	/**
@@ -389,7 +400,8 @@ final class Launches implements Service {
 		}
 
 		foreach ( $this->for_post( (int) $post->ID ) as $launch ) {
-			if ( '' !== $launch['revoked_at'] ) {
+			// A revoked or expired launch is over: its links no longer open, so nobody can answer it.
+			if ( ! self::open( $launch ) ) {
 				continue;
 			}
 			$state = $this->state( $launch );
