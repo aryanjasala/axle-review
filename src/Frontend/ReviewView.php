@@ -551,7 +551,7 @@ final class ReviewView implements Service {
 			} else {
 				// Read only after the nonce and the form token passed. A password is compared, never stored or shown.
 				$code     = isset( $_POST['axle_rv_code'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_code'] ) ) : '';
-				$password = isset( $_POST['axle_rv_password'] ) ? sanitize_text_field( wp_unslash( $_POST['axle_rv_password'] ) ) : '';
+				$password = isset( $_POST['axle_rv_password'] ) ? (string) wp_unslash( $_POST['axle_rv_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- A password is only compared with its hash, as wp-login.php does.
 				$result   = $this->handle_form( $action, 'password' === $action ? $password : $code );
 				if ( true === $result ) {
 					wp_safe_redirect( Links::url( $this->token ) );

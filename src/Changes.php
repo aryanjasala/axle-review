@@ -422,7 +422,7 @@ final class Changes implements Service {
 		set_transient( $lock, 1, MINUTE_IN_SECONDS );
 
 		try {
-			$result = $this->merge( $copy, $original, $user_id, $overwrite ? $plan['keep_fields'] : $plan['keep'], $overwrite ? array() : $plan['parts'] );
+			$result = $this->merge( $copy, $original, $user_id, $overwrite ? array() : $plan['keep'], $overwrite ? array() : $plan['parts'] );
 		} finally {
 			delete_transient( $lock );
 		}
