@@ -51,8 +51,8 @@ final class Links {
 		$max_views = max( 0, min( 100000, (int) ( $args['max_views'] ?? 0 ) ) );
 		// A launch derives each post's token from its own, so one address opens them all.
 		$token = isset( $args['token'] ) && is_string( $args['token'] ) && strlen( $args['token'] ) >= 40 && 1 === preg_match( '/^[A-Za-z0-9_-]+$/', $args['token'] ) ? $args['token'] : self::new_token();
-		// Sanitized like any text field, here and where a reviewer types it, so the two match.
-		$password = isset( $args['password'] ) ? sanitize_text_field( (string) $args['password'] ) : '';
+		// Kept exactly as typed: a password is only hashed here, never stored, shown or used as markup.
+		$password = isset( $args['password'] ) ? (string) $args['password'] : '';
 
 		$review_by = self::review_by_time( sanitize_text_field( (string) ( $args['review_by'] ?? '' ) ), time() + $expires );
 		if ( is_wp_error( $review_by ) ) {
@@ -363,6 +363,19 @@ final class Links {
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE post_id = %d ORDER BY id DESC LIMIT 100', Schema::links_table(), $post_id ), ARRAY_A );
 
 		return array_map( array( self::class, 'normalize' ), (array) $rows );
+	}
+
+	/**
+	 * Whether a post ever had a review link.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public function has_any( int $post_id ): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Always the live rows.
+		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE post_id = %d LIMIT 1', Schema::links_table(), $post_id ) );
 	}
 
 	/**
@@ -682,13 +695,37 @@ final class Links {
 		}
 
 		$token = self::new_token();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
-		$wpdb->update( Schema::links_table(), array( 'token_hash' => self::hash( $token ) ), array( 'id' => $id ) );
+		$this->set_token( $id, $token );
 
 		return array(
 			'token' => $token,
 			'url'   => self::url( $token ),
 		);
+	}
+
+	/**
+	 * Makes a token the one that opens a link. The old one stops working.
+	 *
+	 * @param int    $id    Link ID.
+	 * @param string $token Token from new_token().
+	 */
+	public function set_token( int $id, string $token ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$wpdb->update( Schema::links_table(), array( 'token_hash' => self::hash( $token ) ), array( 'id' => $id ) );
+	}
+
+	/**
+	 * Lets a link's reminder be tried again, after the email could not be sent.
+	 *
+	 * @param int $id Link ID.
+	 */
+	public function release_reminder( int $id ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET reminded_at = NULL WHERE id = %d', Schema::links_table(), $id ) );
 	}
 
 	/**

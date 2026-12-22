@@ -106,4 +106,77 @@ final class MergeTest extends ReviewTestCase {
 		$live = Merge::content( 'A|B|C', 'A|B live|C live', 'A|B copy|C', array( 'block:0' => 'live' ) );
 		$this->assertSame( 'A|B live|C live', $live['content'] );
 	}
+
+	/**
+	 * Paragraphs with Notes: "text@7" is a paragraph whose metadata.noteId is 7, "text@7,8" holds two.
+	 */
+	private function with_note_blocks(): void {
+		Functions\when( 'parse_blocks' )->alias(
+			static function ( $content ) {
+				$blocks = array();
+				foreach ( '' === $content ? array() : explode( '|', $content ) as $part ) {
+					$bits  = explode( '@', $part );
+					$attrs = array();
+					if ( isset( $bits[1] ) ) {
+						$ids                         = array_map( 'intval', explode( ',', $bits[1] ) );
+						$attrs['metadata']['noteId'] = 1 === count( $ids ) ? $ids[0] : $ids;
+					}
+					$blocks[] = array(
+						'blockName'    => 'core/paragraph',
+						'attrs'        => $attrs,
+						'innerBlocks'  => array(),
+						'innerHTML'    => '<p>' . $bits[0] . '</p>',
+						'innerContent' => array( '<p>' . $bits[0] . '</p>' ),
+					);
+				}
+				return $blocks;
+			}
+		);
+		Functions\when( 'serialize_blocks' )->alias(
+			static function ( $blocks ) {
+				return implode(
+					'|',
+					array_map(
+						static function ( $block ) {
+							$ids = (array) ( $block['attrs']['metadata']['noteId'] ?? array() );
+							return substr( $block['innerHTML'], 3, -4 ) . ( $ids ? '@' . implode( ',', $ids ) : '' );
+						},
+						$blocks
+					)
+				);
+			}
+		);
+	}
+
+	public function test_a_note_on_a_block_only_the_copy_has_a_note_on_survives_a_merge_that_keeps_live_edits(): void {
+		$this->with_note_blocks();
+
+		$result = Merge::content( 'A|B|C', 'A|B|C live', 'A@7|B|C' );
+
+		$this->assertSame( 'A@7|B|C live', $result['content'] );
+	}
+
+	public function test_notes_of_both_sides_stay_on_the_same_block(): void {
+		$this->with_note_blocks();
+
+		$result = Merge::content( 'A|B|C', 'A@3|B|C live', 'A@7|B|C' );
+
+		$this->assertSame( 'A@3,7|B|C live', $result['content'] );
+	}
+
+	public function test_a_note_on_a_block_the_live_page_edited_stays_on_that_block(): void {
+		$this->with_note_blocks();
+
+		$result = Merge::content( 'A|B|C', 'A|B live|C', 'A|B@9|C' );
+
+		$this->assertSame( 'A|B live@9|C', $result['content'] );
+	}
+
+	public function test_a_note_survives_when_both_sides_made_the_same_edit(): void {
+		$this->with_note_blocks();
+
+		$result = Merge::content( 'A|B|C', 'A|B live|C', 'A@4|B live|C' );
+
+		$this->assertSame( 'A@4|B live|C', $result['content'] );
+	}
 }

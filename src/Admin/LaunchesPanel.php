@@ -115,9 +115,11 @@ final class LaunchesPanel implements Service {
 				echo '<td>' . ( $open && '' !== $launch['expires_at'] ? '<time datetime="' . esc_attr( Links::iso( (string) $launch['expires_at'] ) ) . '">' . esc_html( get_date_from_gmt( (string) $launch['expires_at'], get_option( 'date_format' ) ) ) . '</time>' : esc_html__( 'Ended', 'axle-review' ) ) . '</td><td>';
 				if ( '' === $launch['revoked_at'] ) {
 					printf(
-						'<a href="%1$s">%2$s</a>',
+						'<a href="%1$s" class="submitdelete" data-axle-rv-confirm="%3$s" data-axle-rv-confirm-label="%4$s">%2$s</a>',
 						esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_revoke_launch&launch=' . (int) $launch['id'] ), 'axle_review_revoke_launch_' . (int) $launch['id'] ) ),
-						esc_html__( 'Revoke', 'axle-review' )
+						esc_html__( 'Revoke', 'axle-review' ),
+						esc_attr__( 'Revoke this launch? Its address and the review link of every draft in it stop working, and a revoked link cannot be turned back on. Make a new launch instead.', 'axle-review' ),
+						esc_attr__( 'Revoke launch', 'axle-review' )
 					);
 				}
 				echo '</td></tr>';
