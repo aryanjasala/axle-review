@@ -1176,8 +1176,58 @@
 		);
 	}
 
+	/* Pre-publish: publish when approved */
+
+	function PublishWhenPanel() {
+		const { postId, status } = useSelect( ( store ) => ( { postId: store( 'core/editor' ).getCurrentPostId(), status: store( 'core/editor' ).getEditedPostAttribute( 'status' ) } ), [] );
+		const [ armed, setArmed ] = useState( null );
+		const [ at, setAt ] = useState( '' );
+		const [ message, setMessage ] = useState( '' );
+		const [ busy, setBusy ] = useState( false );
+		const path = addQueryArgs( '/axle-review/v1/publish-when-approved', { post: postId } );
+
+		useEffect( () => {
+			apiFetch( { path } )
+				.then( setArmed )
+				.catch( () => setArmed( null ) );
+		}, [ path ] );
+
+		if ( ! armed || ( 'draft' !== status && 'pending' !== status ) ) {
+			return null;
+		}
+
+		const send = ( method, data ) => {
+			setBusy( true );
+			setMessage( '' );
+			apiFetch( { path, method, data } )
+				.then( ( result ) => {
+					setBusy( false );
+					setArmed( result );
+					setMessage( result.armed ? __( 'Set. It goes live at that time if it is approved and has no open notes. If not, it stays a draft and you get an email.', 'axle-review' ) : __( 'Cancelled.', 'axle-review' ) );
+				} )
+				.catch( ( problem ) => {
+					setBusy( false );
+					setMessage( problem.message );
+				} );
+		};
+
+		return el(
+			PluginPrePublishPanel,
+			{ title: __( 'Publish when approved', 'axle-review' ), initialOpen: armed.armed, className: 'axle-rv-publish-when' },
+			armed.armed
+				? el( 'p', null, sprintf( /* translators: %s: a date and time. */ __( 'Set to go live at %s, if it is approved by then.', 'axle-review' ), new Date( armed.at ).toLocaleString() ) )
+				: el( 'p', null, __( 'Pick a time. The post goes live then, but only if the same checks as a manual publish pass.', 'axle-review' ) ),
+			! armed.armed && el( 'label', { htmlFor: 'axle-rv-publish-at' }, __( 'Go live at', 'axle-review' ) ),
+			! armed.armed && el( 'input', { type: 'datetime-local', id: 'axle-rv-publish-at', value: at, onChange: ( event ) => setAt( event.target.value ) } ),
+			armed.armed
+				? el( Button, { variant: 'secondary', onClick: () => send( 'DELETE' ), disabled: busy, isBusy: busy }, __( 'Cancel', 'axle-review' ) )
+				: el( Button, { variant: 'secondary', onClick: () => send( 'POST', { post: postId, at } ), disabled: busy || ! at, isBusy: busy }, __( 'Publish when approved', 'axle-review' ) ),
+			message && el( 'p', { role: 'status' }, message )
+		);
+	}
+
 	function Root() {
-		return el( Fragment, null, PluginDocumentSettingPanel && el( SharePanel ), PluginPrePublishPanel && el( GatePanel ), PluginPrePublishPanel && el( ReviewByPanel ) );
+		return el( Fragment, null, PluginDocumentSettingPanel && el( SharePanel ), PluginPrePublishPanel && el( GatePanel ), PluginPrePublishPanel && el( ReviewByPanel ), PluginPrePublishPanel && el( PublishWhenPanel ) );
 	}
 
 	registerPlugin( 'axle-review', { render: Root, icon: null } );
