@@ -17,6 +17,7 @@ function axle_review_uninstall_site(): void {
 	foreach ( array( 'axle_review_prune', 'axle_review_reminders', 'axle_review_digest_hourly', 'axle_review_digest_daily' ) as $axle_review_hook ) {
 		wp_clear_scheduled_hook( $axle_review_hook );
 	}
+	wp_unschedule_hook( 'axle_review_publish_when_approved' );
 
 	foreach ( array( 'axle_review_settings', 'axle_review_paused', 'axle_review_slack', 'axle_review_slack_status', 'axle_review_cache_warning', 'axle_review_db_version' ) as $axle_review_option ) {
 		delete_option( $axle_review_option );
@@ -41,7 +42,7 @@ function axle_review_uninstall_site(): void {
 	}
 
 	// Working copies stay as ordinary drafts; only the plugin's own meta goes. The undo records go too.
-	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live' ) as $axle_review_key ) {
+	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live', '_axr_publish_at', '_axr_publish_by' ) as $axle_review_key ) {
 		delete_metadata( 'post', 0, $axle_review_key, '', true );
 	}
 
