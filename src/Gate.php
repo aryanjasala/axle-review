@@ -175,7 +175,7 @@ final class Gate implements Service {
 	 * @return array|null Null when no approvals are required or enough are there.
 	 */
 	public function approvals_missing( \WP_Post $post ): ?array {
-		if ( ! $this->approvals || Approvals::required_approvals() <= 0 ) {
+		if ( ! $this->approvals || ( Approvals::required_approvals() <= 0 && ! Approvals::required_teams( $post ) ) ) {
 			return null;
 		}
 
@@ -226,6 +226,21 @@ final class Gate implements Service {
 			(int) $count['counted'],
 			(int) $count['required']
 		);
+		if ( ! empty( $count['missing'] ) ) {
+			$message = sprintf(
+				/* translators: %s: team names, such as "Legal, Client". */
+				__( 'Waiting for approval from: %s.', 'axle-review' ),
+				implode( ', ', (array) $count['missing'] )
+			);
+			if ( (int) $count['required'] > (int) $count['counted'] ) {
+				$message .= ' ' . sprintf(
+					/* translators: 1: approvals the post has, 2: approvals needed. */
+					__( 'It also has %1$d of %2$d approvals it needs.', 'axle-review' ),
+					(int) $count['counted'],
+					(int) $count['required']
+				);
+			}
+		}
 		if ( (int) $count['outdated'] > 0 && ! empty( $count['fresh_only'] ) ) {
 			$message .= ' ' . sprintf(
 				/* translators: %d: number of approvals that were given to an older version. */
