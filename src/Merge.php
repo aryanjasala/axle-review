@@ -111,7 +111,7 @@ final class Merge {
 			if ( $live_hashes === $base_hashes ) {
 				$out = array_merge( $out, $copy_blocks );
 			} elseif ( $copy_hashes === $base_hashes || $live_hashes === $copy_hashes ) {
-				if ( $copy_hashes === $base_hashes && count( $live_blocks ) === count( $copy_blocks ) ) {
+				if ( count( $live_blocks ) === count( $copy_blocks ) ) {
 					foreach ( $live_blocks as $at => $live_block ) {
 						$out[] = self::with_notes( $live_block, $copy_blocks[ $at ] );
 					}

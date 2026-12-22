@@ -171,4 +171,12 @@ final class MergeTest extends ReviewTestCase {
 
 		$this->assertSame( 'A|B live@9|C', $result['content'] );
 	}
+
+	public function test_a_note_survives_when_both_sides_made_the_same_edit(): void {
+		$this->with_note_blocks();
+
+		$result = Merge::content( 'A|B|C', 'A|B live|C', 'A@4|B live|C' );
+
+		$this->assertSame( 'A@4|B live|C', $result['content'] );
+	}
 }
