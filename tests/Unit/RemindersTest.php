@@ -76,7 +76,7 @@ final class RemindersTest extends ReviewTestCase {
 		$this->assertStringContainsString( 'Maria Chen asked you to review', $this->mail[0]['message'] );
 		$this->assertMatchesRegularExpression( '/axle_review=[A-Za-z0-9_-]{40,}/', $this->mail[0]['message'] );
 
-		// The claim, then the new token: the old link stops working.
+		// The claim, then the new token once the email is out.
 		$this->assertStringContainsString( 'SET reminded_at', implode( "\n", $this->wpdb->queries ) );
 		$this->assertArrayHasKey( 'token_hash', $this->wpdb->updated[0][1] );
 		$this->assertSame( 'reminder', $this->wpdb->inserted['wp_axle_review_events'][0]['type'] );
