@@ -41,6 +41,43 @@ final class ReviewCommand {
 	}
 
 	/**
+	 * Shows or sets the teams that must each approve one post.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <post>
+	 * : Post ID.
+	 *
+	 * [<team>...]
+	 * : The post's own list. Leave out to print the list in force.
+	 *
+	 * [--clear]
+	 * : Remove the post's own list, so it follows its post type or the site.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-review review teams 42 Legal Client
+	 *     wp axle-review review teams 42 --clear
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Options.
+	 */
+	public function teams( $args, $assoc_args ): void {
+		$post = get_post( (int) ( $args[0] ?? 0 ) );
+		if ( ! $post ) {
+			\WP_CLI::error( 'That post does not exist.' );
+		}
+
+		$teams = array_slice( $args, 1 );
+		if ( $teams || ! empty( $assoc_args['clear'] ) ) {
+			Approvals::save_post_teams( (int) $post->ID, $teams );
+		}
+
+		$teams = Approvals::required_teams( $post );
+		\WP_CLI::line( $teams ? implode( ', ', $teams ) : 'No team has to approve this post.' );
+	}
+
+	/**
 	 * Shows the review state of a post, one row per reviewer.
 	 *
 	 * ## OPTIONS
