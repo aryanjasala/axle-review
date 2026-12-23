@@ -477,9 +477,12 @@ final class Approvals implements Service {
 			if ( ! $fresh ) {
 				++$outdated;
 			}
-			if ( ( $fresh || ! $fresh_only ) && self::can_sign_for_teams( (int) $link['created_by'] ) ) {
-				$covered[ self::team_key( (string) $link['label'] ) ] = true;
+			if ( $fresh || ! $fresh_only ) {
 				$counting[] = $link;
+				// Anyone's link counts towards the number. Only some people's links speak for a team.
+				if ( self::can_sign_for_teams( (int) $link['created_by'] ) ) {
+					$covered[ self::team_key( (string) $link['label'] ) ] = true;
+				}
 			}
 		}
 
@@ -646,6 +649,11 @@ final class Approvals implements Service {
 
 		if ( '' === $link['decision'] ) {
 			return new \WP_Error( 'axle_review_no_decision', __( 'This reviewer has not decided yet, so there is nothing to ask again.', 'axle-review' ), array( 'status' => 409 ) );
+		}
+
+		// The caller gets a working address. Without an email code to pass, they could answer for the team the label names.
+		if ( '' !== $link['label'] && '' === $link['email'] && self::can_sign_for_teams( (int) $link['created_by'] ) && ! self::can_sign_for_teams( $by ) ) {
+			return new \WP_Error( 'axle_review_reask_not_yours', __( 'This link was made by someone who can publish past the gate, and it has no email address. Ask them to send it again.', 'axle-review' ), array( 'status' => 403 ) );
 		}
 
 		$rotated = $this->links->rotate_token( $link_id );
