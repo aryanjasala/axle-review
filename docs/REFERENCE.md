@@ -55,7 +55,7 @@ Every save of the post, and every change of the featured image or of a covered c
 
 ### The publish gate and approvals
 
-**Teams that must each approve** (Settings > Writing > Review > Publish gate, one per line, up to 10) makes the gate wait for one approval from every team, whatever the count above. A link belongs to a team when its label is the team's name, ignoring case and spaces at the ends, so give the Legal link the label `Legal`. A team's approval is as strong as the gate, so only someone who can publish past the gate (editors and administrators by default) can make a link with a team's name as its label. Any one fresh approval from a link of a team covers it; two approvals from one team never cover another. Towards the count above, one person holding several links counts once: links with the same email address are one person, and a link without an address is matched on the name typed. An approval of an older version covers nothing when older approvals do not count. The gate message and the pre-publish panel name the teams still missing. Revoked links, and links given a new address with Ask again, keep their label and so their team.
+**Teams that must each approve** (Settings > Writing > Review > Publish gate, one per line, up to 10) makes the gate wait for one approval from every team, whatever the count above. A link belongs to a team when its label is the team's name, ignoring case and spaces at the ends, so give the Legal link the label `Legal`. A team's approval is as strong as the gate, so only someone who can publish past the gate (editors and administrators by default) can make a link with a team's name as its label. A post type can have its own list under the same setting, and one post can have its own, set on the Review links screen of that post or with `wp axle-review review teams <post> <team>...` (working copies follow their live page); the post's list wins over the type's, and the type's over the site's. When a link's review-by date comes up, undated links of teams that have not approved are reminded too. Any one fresh approval from a link of a team covers it; two approvals from one team never cover another. Towards the count above, one person holding several links counts once: links with the same email address are one person, and a link without an address is matched on the name typed. An approval of an older version covers nothing when older approvals do not count. The gate message and the pre-publish panel name the teams still missing. Revoked links, and links given a new address with Ask again, keep their label and so their team.
 
 Settings > Writing > Review > Publish gate has **Approvals needed** (0 asks for none) and **Approvals of an older version of the post do not count** (on by default). The gate looks at the post as it will be after the save, so an approval does not cover an edit made in the same click that publishes. A revoked link's approval never counts. Too few approvals returns the error `axle_review_approvals_missing`, HTTP 409. Users with the override capability can publish anyway with a reason, which is logged as a resolved note on the post. Nothing changes while the gate is off.
 
@@ -284,6 +284,7 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_change_discarded` | `( int $copy_id, int $original_id, int $user_id )` after a copy was discarded |
 | `axle_review_change_live_edits_kept` | `( int $original_id, int $copy_id, int $kept, array $conflicts )` after a change went live and kept edits made to the live page meanwhile. Each conflict has the side chosen in `choice` |
 | `axle_review_went_live_recorded` | `( WP_Post $post )` after the text of a post was kept as it went live |
+| `axle_review_post_teams_saved` | `( int $post_id, string[] $teams )` after the team list of one post was saved |
 | `axle_review_publish_armed` | `( int $post_id, int $at, int $user_id )` after a post was armed to publish when approved |
 | `axle_review_publish_disarmed` | `( int $post_id, string $reason )` after the arming was taken off: `cancelled`, `published`, `status` or `blocked` |
 | `axle_review_published_when_approved` | `( WP_Post $post, int $user_id )` after an armed post published itself |
@@ -378,6 +379,7 @@ wp axle-review link revoke <id>... [--post=<id>]
 wp axle-review link ask-again <id> [--porcelain]   # new URL for a reviewer who answered; emailed when the link has an address
 wp axle-review review status <post> [--format=<format>]
 wp axle-review review went-live <post> [--format=<format>]   # each approval next to what went live
+wp axle-review review teams <post> [<team>...] [--clear]     # the teams that must approve one post
 wp axle-review launch create <name> <post>... [--expires=<days>]
 wp axle-review launch list|status|revoke
 wp axle-review publish arm <post> --at=<time>   # go live then, if approved (run as a user who can publish it)

@@ -79,6 +79,7 @@ final class LinksPage implements Service {
 		add_action( 'admin_post_axle_review_revoke', array( $this, 'handle_revoke' ) );
 		add_action( 'admin_post_axle_review_pause', array( $this, 'handle_pause' ) );
 		add_action( 'admin_post_axle_review_create_link', array( $this, 'handle_create' ) );
+		add_action( 'admin_post_axle_review_save_teams', array( $this, 'handle_save_teams' ) );
 		add_action( 'admin_post_axle_review_ask_again', array( $this, 'handle_ask_again' ) );
 		add_action( 'admin_post_axle_review_dismiss_steps', array( $this, 'handle_dismiss_steps' ) );
 		add_action( 'admin_notices', array( $this, 'paused_notice' ) );
@@ -306,6 +307,58 @@ final class LinksPage implements Service {
 	}
 
 	/**
+	 * Saves the teams that must approve one post.
+	 */
+	public function handle_save_teams(): void {
+		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+		check_admin_referer( 'axle_review_teams_' . $post_id );
+		if ( ! self::can_set_teams( $post_id ) ) {
+			wp_die( esc_html__( 'You cannot change who must approve this post.', 'axle-review' ), 403 );
+		}
+
+		Approvals::save_post_teams( $post_id, isset( $_POST['teams'] ) ? sanitize_textarea_field( wp_unslash( $_POST['teams'] ) ) : '' );
+
+		wp_safe_redirect( self::url( array( 'post_id' => $post_id ) ) );
+		exit;
+	}
+
+	/**
+	 * Whether the current user may set the teams of a post: it decides what the
+	 * gate waits for, so it takes the capability to publish past the gate.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	private static function can_set_teams( int $post_id ): bool {
+		return $post_id > 0 && current_user_can( 'edit_post', $post_id ) && current_user_can( Settings::gate_override_capability() );
+	}
+
+	/**
+	 * The team list of one post.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function teams_form( int $post_id ): void {
+		if ( ! self::can_set_teams( $post_id ) ) {
+			return;
+		}
+
+		echo '<section class="axle-card axle-rv-card"><h2 class="axle-card__title">' . esc_html__( 'Teams that must approve this post', 'axle-review' ) . '</h2>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="axle_review_save_teams">';
+		printf( '<input type="hidden" name="post_id" value="%d">', (int) $post_id );
+		wp_nonce_field( 'axle_review_teams_' . $post_id );
+		printf(
+			'<p><label for="axle-rv-post-teams" class="screen-reader-text">%1$s</label><textarea id="axle-rv-post-teams" name="teams" rows="3" cols="30" class="large-text code" aria-describedby="axle-rv-post-teams-help">%2$s</textarea></p><p class="description" id="axle-rv-post-teams-help">%3$s</p>',
+			esc_html__( 'Teams, one per line', 'axle-review' ),
+			esc_textarea( implode( "\n", Approvals::post_teams( $post_id ) ) ),
+			esc_html__( 'One team per line. Leave it empty to use the list from the settings. The publish gate has to be on.', 'axle-review' )
+		);
+		submit_button( __( 'Save teams', 'axle-review' ), 'secondary' );
+		echo '</form></section>';
+	}
+
+	/**
 	 * Warns on every admin screen while links are paused.
 	 */
 	public function paused_notice(): void {
@@ -349,6 +402,7 @@ final class LinksPage implements Service {
 
 		if ( $filters['post_id'] && Settings::can_share( $filters['post_id'] ) ) {
 			$this->create_form( $filters['post_id'] );
+			$this->teams_form( $filters['post_id'] );
 		}
 
 		$table = new LinksTable( $this->links, $this->events, $filters );
