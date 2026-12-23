@@ -193,9 +193,13 @@ final class ChangeCommand {
 			\WP_CLI::error( 'This is not a working copy of a live post.' );
 		}
 
-		\WP_CLI::log( sprintf( '%d live edits would be kept. %d parts were changed on both sides.', (int) $plan['kept'], count( $plan['conflicts'] ) ) );
-		if ( $plan['conflicts'] ) {
-			\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $plan['conflicts'], array( 'id', 'label', 'live', 'copy' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		// Other formats are read by scripts, so they get the list alone, empty or not.
+		if ( 'table' === $format ) {
+			\WP_CLI::log( sprintf( '%d live edits would be kept. %d parts were changed on both sides.', (int) $plan['kept'], count( $plan['conflicts'] ) ) );
+		}
+		if ( $plan['conflicts'] || 'table' !== $format ) {
+			\WP_CLI\Utils\format_items( $format, $plan['conflicts'], array( 'id', 'label', 'live', 'copy' ) );
 		}
 	}
 

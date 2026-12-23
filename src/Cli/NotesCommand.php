@@ -280,13 +280,19 @@ final class NotesCommand {
 	 * @param string $to  resolved or open.
 	 */
 	private function set_status( array $ids, string $to ): void {
+		$failed = 0;
 		foreach ( $ids as $id ) {
 			$result = $this->notes->set_status( (int) $id, $to, get_current_user_id() );
 			if ( is_wp_error( $result ) ) {
 				\WP_CLI::warning( sprintf( 'Note %d: %s', (int) $id, $result->get_error_message() ) );
+				++$failed;
 				continue;
 			}
 			\WP_CLI::success( sprintf( 'Note %d is %s.', (int) $id, $to ) );
+		}
+
+		if ( $failed ) {
+			\WP_CLI::error( sprintf( '%d of %d notes were not changed.', $failed, count( $ids ) ) );
 		}
 	}
 
@@ -309,12 +315,18 @@ final class NotesCommand {
 			return;
 		}
 
+		$failed = 0;
 		foreach ( $results as $id => $result ) {
 			if ( is_wp_error( $result ) ) {
 				\WP_CLI::warning( sprintf( 'Note %d: %s', $id, $result->get_error_message() ) );
+				++$failed;
 				continue;
 			}
 			\WP_CLI::success( sprintf( 'Note %d is on block %s%s.', $id, $result['path'], $result['orphan'] ? ' (its own block was gone)' : '' ) );
+		}
+
+		if ( $failed ) {
+			\WP_CLI::error( sprintf( '%d of %d notes are still not attached.', $failed, count( $results ) ) );
 		}
 	}
 

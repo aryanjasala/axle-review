@@ -267,12 +267,18 @@ final class LinkCommand {
 			\WP_CLI::error( 'Give link IDs or --post.' );
 		}
 
+		$failed = 0;
 		foreach ( $args as $id ) {
 			if ( ! $this->links->revoke( (int) $id, $by ) ) {
 				\WP_CLI::warning( sprintf( 'Link %d does not exist.', (int) $id ) );
+				++$failed;
 				continue;
 			}
 			\WP_CLI::success( sprintf( 'Revoked link %d.', (int) $id ) );
+		}
+
+		if ( $failed ) {
+			\WP_CLI::error( sprintf( '%d of %d links were not revoked.', $failed, count( $args ) ) );
 		}
 	}
 
