@@ -276,7 +276,7 @@ final class ApprovalsTest extends ReviewTestCase {
 		$this->assertSame( array( 2, 1, 2, 1, false ), array( $strict['required'], $strict['counted'], $strict['approved'], $strict['outdated'], $strict['met'] ) );
 
 		$this->options['axle_review_settings']['gate_fresh_only'] = false;
-		$this->wpdb->lists[]                                      = array( $this->link_row( $this->approved_row( array( 'decision_snapshot' => $old ) ) ), $this->link_row( $this->approved_row( array( 'id' => '2' ) ) ) );
+		$this->wpdb->lists[]                                      = array( $this->link_row( $this->approved_row( array( 'decision_snapshot' => $old ) ) ), $this->link_row( $this->approved_row( array( 'id' => '2', 'reviewer_name' => 'Ria' ) ) ) );
 		$this->assertTrue( $this->approvals()->gate_count( $this->post )['met'] );
 	}
 

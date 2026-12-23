@@ -241,6 +241,9 @@ final class Gate implements Service {
 				);
 			}
 		}
+		if ( ! empty( $count['repeats'] ) && (int) $count['required'] > (int) $count['counted'] ) {
+			$message .= ' ' . __( 'Approvals from the same person count once.', 'axle-review' );
+		}
 		if ( (int) $count['outdated'] > 0 && ! empty( $count['fresh_only'] ) ) {
 			$message .= ' ' . sprintf(
 				/* translators: %d: number of approvals that were given to an older version. */
@@ -253,7 +256,7 @@ final class Gate implements Service {
 		 * Filters the message shown when too few approvals hold back publishing.
 		 *
 		 * @param string   $message Message.
-		 * @param array    $count   required, counted, approved, outdated, fresh_only.
+		 * @param array    $count   required, counted, approved, outdated, repeats, fresh_only, teams, missing.
 		 * @param \WP_Post $post    The post.
 		 */
 		$filtered = (string) apply_filters( 'axle_review_gate_approvals_message', $message, $count, $post );

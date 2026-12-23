@@ -334,6 +334,7 @@ final class Launches implements Service {
 				'title'  => $post instanceof \WP_Post ? get_the_title( $post ) : '',
 				'state'  => 'waiting',
 				'live'   => false,
+				'hidden' => false,
 				'status' => $post instanceof \WP_Post ? (string) $post->post_status : 'gone',
 				'open'   => $link && 'active' === $link['status'] && ( '' === $token || hash_equals( (string) $link['token_hash'], Links::hash( self::member_token( $token, (int) $member['post'] ) ) ) ),
 			);
@@ -348,10 +349,19 @@ final class Launches implements Service {
 				$decision     = (string) $link['decision'];
 				if ( Approvals::CHANGES_REQUESTED === $decision ) {
 					$item['state'] = 'changes';
+				} elseif ( Approvals::APPROVED === $decision && 'revoked' === $link['status'] && ! $item['live'] && '' === (string) ( $launch['revoked_at'] ?? '' ) ) {
+					// Revoking a link takes its approval back, as the publish gate does. Publishing revokes links too, so live posts keep theirs.
+					$item['state'] = 'waiting';
 				} elseif ( Approvals::APPROVED === $decision ) {
 					$edited        = $item['live'] ? '' !== $link['outdated_at'] : (bool) $this->approvals->link_state( $link, $post )['outdated'];
 					$item['state'] = $edited ? 'edited' : 'approved';
 				}
+			}
+
+			// The launch page shows a title only while the post is shared through it, or public.
+			if ( '' !== $token && $post instanceof \WP_Post && 'publish' !== $post->post_status && ( 'gone' === $item['state'] || ! $link || 'active' !== $link['status'] ) ) {
+				$item['title']  = '';
+				$item['hidden'] = true;
 			}
 
 			if ( 'approved' === $item['state'] ) {

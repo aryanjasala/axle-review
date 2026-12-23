@@ -450,11 +450,11 @@ final class Approvals implements Service {
 	}
 
 	/**
-	 * Approvals that count towards the gate.
+	 * Approvals that count towards the gate. One person holding several links counts once.
 	 *
 	 * @param \WP_Post   $post      Post, as it will be after the save.
 	 * @param array|null $current   Snapshot of that post.
-	 * @return array{required: int, counted: int, approved: int, outdated: int, fresh_only: bool, teams: string[], missing: string[], met: bool}
+	 * @return array{required: int, counted: int, approved: int, outdated: int, repeats: int, fresh_only: bool, teams: string[], missing: string[], met: bool}
 	 */
 	public function gate_count( \WP_Post $post, ?array $current = null ): array {
 		$required   = self::required_approvals();
@@ -464,6 +464,7 @@ final class Approvals implements Service {
 		$outdated   = 0;
 		$teams      = self::required_teams( $post );
 		$covered    = array();
+		$counting   = array();
 
 		foreach ( $this->links->for_post( (int) $post->ID ) as $link ) {
 			if ( self::APPROVED !== $link['decision'] || 'revoked' === $link['status'] ) {
@@ -478,10 +479,11 @@ final class Approvals implements Service {
 			}
 			if ( ( $fresh || ! $fresh_only ) && self::can_sign_for_teams( (int) $link['created_by'] ) ) {
 				$covered[ self::team_key( (string) $link['label'] ) ] = true;
+				$counting[] = $link;
 			}
 		}
 
-		$counted = $fresh_only ? $approved - $outdated : $approved;
+		$counted = self::people( $counting );
 		$missing = array_values( array_filter( $teams, static fn( $team ): bool => ! isset( $covered[ self::team_key( $team ) ] ) ) );
 
 		return array(
@@ -489,11 +491,61 @@ final class Approvals implements Service {
 			'counted'    => $counted,
 			'approved'   => $approved,
 			'outdated'   => $outdated,
+			'repeats'    => count( $counting ) - $counted,
 			'fresh_only' => $fresh_only,
 			'teams'      => $teams,
 			'missing'    => $missing,
 			'met'        => $counted >= $required && ! $missing,
 		);
+	}
+
+	/**
+	 * How many different people approved through some links.
+	 *
+	 * Links with the same email address are one person. A link without an address
+	 * is matched on the name its reviewer typed, ignoring case and spacing, so it
+	 * joins an addressed link signed with the same name. Two different addresses
+	 * are two people, whatever the names.
+	 *
+	 * @param array[] $links Approved links.
+	 * @return int
+	 */
+	private static function people( array $links ): int {
+		$emails = array();
+		$names  = array();
+		$others = array();
+
+		foreach ( $links as $link ) {
+			$email = strtolower( trim( (string) ( $link['email'] ?? '' ) ) );
+			if ( '' !== $email ) {
+				$emails[ $email ]                                        = true;
+				$names[ self::name_key( $link['reviewer_name'] ?? '' ) ] = true;
+			}
+		}
+
+		foreach ( $links as $link ) {
+			if ( '' !== trim( (string) ( $link['email'] ?? '' ) ) ) {
+				continue;
+			}
+			$name = self::name_key( $link['reviewer_name'] ?? '' );
+			if ( '' === $name ) {
+				$others[ 'link ' . (int) $link['id'] ] = true;
+			} elseif ( ! isset( $names[ $name ] ) ) {
+				$others[ 'name ' . $name ] = true;
+			}
+		}
+
+		return count( $emails ) + count( $others );
+	}
+
+	/**
+	 * A reviewer's name as compared between links.
+	 *
+	 * @param mixed $name Name.
+	 * @return string
+	 */
+	private static function name_key( $name ): string {
+		return mb_strtolower( trim( (string) preg_replace( '/\\s+/u', ' ', (string) $name ) ) );
 	}
 
 	/**
