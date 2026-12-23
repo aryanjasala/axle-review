@@ -243,7 +243,7 @@ final class Plugin {
 			$this->alerts,
 			$this->abilities,
 			new Lifecycle( $this->links, $this->events ),
-			new Reminders( $this->links, $this->events ),
+			new Reminders( $this->links, $this->events, $this->approvals, $this->gate ),
 			new Privacy( $this->links, $this->events ),
 			new ReviewView( $this->links, $this->events, $this->access, $this->approvals, new Visits( $this->links ) ),
 			new GuestRoutes( $this->links, $this->events, $this->access, $this->notes, $this->attacher, $this->approvals ),

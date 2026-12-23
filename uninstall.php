@@ -42,7 +42,7 @@ function axle_review_uninstall_site(): void {
 	}
 
 	// Working copies stay as ordinary drafts; only the plugin's own meta goes. The undo records go too.
-	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live', '_axr_publish_at', '_axr_publish_by' ) as $axle_review_key ) {
+	foreach ( array( '_axr_change_of', '_axr_change_copy', '_axr_change_base', '_axr_change_base_meta', '_axr_change_base_content', '_axr_change_undo', '_axr_went_live', '_axr_publish_at', '_axr_publish_by', '_axr_teams' ) as $axle_review_key ) {
 		delete_metadata( 'post', 0, $axle_review_key, '', true );
 	}
 

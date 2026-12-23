@@ -339,8 +339,9 @@ final class Gate implements Service {
 		}
 
 		$blocking  = $this->blocking( $post );
-		$approvals = $this->approvals_missing( self::candidate( $post, $incoming ) );
-		$launch    = $this->launches ? $this->launches->holding( $post ) : null;
+		$candidate = self::candidate( $post, $incoming );
+		$approvals = $this->approvals_missing( $candidate );
+		$launch    = $this->launches ? $this->launches->holding( $candidate ) : null;
 		if ( ! $blocking && ! $approvals && ! $launch ) {
 			return null;
 		}

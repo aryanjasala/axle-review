@@ -87,7 +87,7 @@ final class LaunchCommand {
 	public function list( $args, $assoc_args ): void {
 		unset( $args );
 		$rows = array();
-		foreach ( $this->launches->all( 200 ) as $launch ) {
+		foreach ( $this->launches->all( 5000 ) as $launch ) {
 			$state  = $this->launches->state( $launch );
 			$rows[] = array(
 				'id'       => $launch['id'],

@@ -23,6 +23,7 @@ defined( 'ABSPATH' ) || exit;
 final class Approvals implements Service {
 
 	public const APPROVED          = 'approved';
+	public const META_TEAMS        = '_axr_teams';
 	public const CHANGES_REQUESTED = 'changes_requested';
 
 	/**
@@ -281,6 +282,17 @@ final class Approvals implements Service {
 		}
 
 		Notes::flush();
+	}
+
+	/**
+	 * Whether the post now differs from what a link's decision was given on.
+	 *
+	 * @param array    $link Link.
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	public function edited_since( array $link, \WP_Post $post ): bool {
+		return ! Fingerprint::same( Fingerprint::decode( (string) $link['decision_snapshot'] ), Fingerprint::of( $post ) );
 	}
 
 	/**
@@ -563,15 +575,65 @@ final class Approvals implements Service {
 	 */
 	public static function required_teams( ?\WP_Post $post = null ): array {
 		$settings = get_option( Settings::OPTION, array() );
-		$teams    = Settings::clean_teams( is_array( $settings ) ? ( $settings['gate_teams'] ?? array() ) : array() );
+		$settings = is_array( $settings ) ? $settings : array();
+		$teams    = $post ? self::post_teams( (int) $post->ID ) : array();
+		if ( ! $teams && $post ) {
+			$teams = Settings::clean_teams( $settings['gate_type_teams'][ $post->post_type ] ?? array() );
+		}
+		$teams = $teams ? $teams : Settings::clean_teams( $settings['gate_teams'] ?? array() );
 
 		/**
 		 * Filters the teams that must each approve before a post is published.
 		 *
-		 * @param string[]      $teams Team names, from Settings > Writing > Review. Empty asks for none.
+		 * @param string[]      $teams Team names, the post's own list, else its post type's, else the site's. Empty asks for none.
 		 * @param \WP_Post|null $post  The post, when there is one.
 		 */
 		return Settings::clean_teams( apply_filters( 'axle_review_gate_required_teams', $teams, $post ) );
+	}
+
+	/**
+	 * The team list set on one post. A working copy of a live page follows the page.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string[] Empty when the post follows its post type or the site.
+	 */
+	public static function post_teams( int $post_id ): array {
+		if ( $post_id <= 0 ) {
+			return array();
+		}
+
+		$original = Changes::original_of( $post_id );
+
+		return Settings::clean_teams( get_post_meta( $original ? $original : $post_id, self::META_TEAMS, true ) );
+	}
+
+	/**
+	 * Saves the team list of one post. The caller checks the permission.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param mixed $teams   List, or text with one team per line. Empty removes the post's own list.
+	 * @return string[] The list as saved.
+	 */
+	public static function save_post_teams( int $post_id, $teams ): array {
+		$teams    = Settings::clean_teams( $teams );
+		$original = Changes::original_of( $post_id );
+		$post_id  = $original ? $original : $post_id;
+
+		if ( $teams ) {
+			update_post_meta( $post_id, self::META_TEAMS, wp_slash( $teams ) );
+		} else {
+			delete_post_meta( $post_id, self::META_TEAMS );
+		}
+
+		/**
+		 * Fires after the team list of a post was saved.
+		 *
+		 * @param int      $post_id Post ID.
+		 * @param string[] $teams   The post's own list, empty when it has none.
+		 */
+		do_action( 'axle_review_post_teams_saved', $post_id, $teams );
+
+		return $teams;
 	}
 
 	/**
