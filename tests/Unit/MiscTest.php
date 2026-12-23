@@ -137,6 +137,7 @@ final class MiscTest extends ReviewTestCase {
 	public function test_uninstall_keeps_guest_notes_unless_filtered(): void {
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'wp_clear_scheduled_hook' )->justReturn( 0 );
+		Functions\when( 'wp_unschedule_hook' )->justReturn( 0 );
 		Functions\when( 'delete_metadata' )->justReturn( true );
 		$this->wpdb->lists[] = array( '9', '10' );
 		Filters\expectApplied( 'axle_review_delete_guest_notes_on_uninstall' )->once()->with( false )->andReturn( true );

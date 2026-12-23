@@ -104,6 +104,7 @@ final class Schema {
 	public static function clear_schedules(): void {
 		wp_clear_scheduled_hook( self::PRUNE_HOOK );
 		wp_clear_scheduled_hook( self::REMIND_HOOK );
+		wp_unschedule_hook( PublishWhenApproved::HOOK );
 		foreach ( self::DIGEST_HOOKS as $hook ) {
 			wp_clear_scheduled_hook( $hook );
 		}

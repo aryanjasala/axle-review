@@ -129,6 +129,14 @@ The launch address is the only secret. Each post's own token is derived from it 
 
 The launch counts as approved only when every post in it is approved and not edited since. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
 
+## Publish when approved
+
+Someone who can publish a draft sets a time, and the post goes live then by itself, but only if it is approved. In the editor it is the **Publish when approved** panel before publishing; from WP-CLI it is `wp axle-review publish arm <post> --at="2027-01-05 09:00"` (the time is in the site's time zone). The post must be a draft or pending, the publish gate must be on for its post type, and the time must be at least a minute ahead and within 30 days (`axle_review_publish_when_horizon`).
+
+When the time comes the plugin runs the same checks a manual publish faces, as the person who armed it: that person must still be able to publish the post (`axle_review_publish_when_capability`, a meta capability checked against the post), the publish gate must pass (open notes, approvals, teams, launch), and at least one fresh approval must count. If any check fails, the post stays a draft, the arming is removed, nothing is retried, and the person gets an email with the reason. Publishing or trashing the post by hand, or deleting it, takes the arming off. Editing the post after approval makes the approval stale, so the check fails and the person is told.
+
+Armed posts keep two post meta keys, `_axr_publish_at` and `_axr_publish_by`, and one WP-Cron single event each. Both go on uninstall.
+
 ## Dashboard > Notes
 
 One menu item holds notes and review links. The views are core-style links above the list, with counts. Needs `edit_posts` (`axle_review_inbox_capability`). Each row is checked with `edit_post` on its post; users without `edit_others_posts` see notes on their own posts.
@@ -178,6 +186,10 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_fingerprint_fields` | `( string[] $keys, WP_Post $post )`. Custom fields an approval covers, besides the page template, the Yoast and Rank Math SEO fields and fields registered with `show_in_rest` |
 | `axle_review_fingerprint_taxonomies` | `( string[] $names, WP_Post $post )`. Taxonomies whose terms an approval covers. Default the public ones |
 | `axle_review_change_merge_live_edits` | `( bool $merge, WP_Post $copy, WP_Post $original )`. Whether publishing a change keeps edits made to the live page meanwhile. False asks to replace or cancel. Default true |
+| `axle_review_publish_when_capability` | `( string $capability )`. Meta capability, checked against the post, to arm it and for it to publish. Default `publish_post` |
+| `axle_review_publish_when_horizon` | `( int $seconds )`. How far ahead a post can be armed. Default 30 days, between 1 hour and 1 year |
+| `axle_review_publish_cancelled_subject` | `( string $subject, WP_Post $post, string $reason )`. The subject of the email sent when an armed post did not publish |
+| `axle_review_publish_cancelled_message` | `( string $message, WP_Post $post, string $reason )`. The body of that email |
 | `axle_review_launch_draft_limit` | `( int $limit )`. How many of the most recently edited drafts the Make a launch form lists. Default 100, between 10 and 500 |
 | `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
 | `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
@@ -272,6 +284,10 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_change_discarded` | `( int $copy_id, int $original_id, int $user_id )` after a copy was discarded |
 | `axle_review_change_live_edits_kept` | `( int $original_id, int $copy_id, int $kept, array $conflicts )` after a change went live and kept edits made to the live page meanwhile. Each conflict has the side chosen in `choice` |
 | `axle_review_went_live_recorded` | `( WP_Post $post )` after the text of a post was kept as it went live |
+| `axle_review_publish_armed` | `( int $post_id, int $at, int $user_id )` after a post was armed to publish when approved |
+| `axle_review_publish_disarmed` | `( int $post_id, string $reason )` after the arming was taken off: `cancelled`, `published`, `status` or `blocked` |
+| `axle_review_published_when_approved` | `( WP_Post $post, int $user_id )` after an armed post published itself |
+| `axle_review_publish_cancelled` | `( WP_Post $post, string $reason, int $user_id )` when an armed post did not publish because a check failed |
 | `axle_review_launch_created` | `( array $launch, string $url )` after a launch was made. The address is shown once |
 | `axle_review_launch_revoked` | `( array $launch, int $by )` after a launch and its links were revoked |
 | `axle_review_gate_launch_blocked` | `( WP_Post $post, array $launch, string $to )` when a launch held back one of its posts |
@@ -346,6 +362,7 @@ Under `/wp-json/axle-review/v1/`:
 | `GET`, `POST /guest/notes`, `POST /guest/ping` | the review page. Session cookie plus `X-Axle-Review-Nonce` |
 | `GET`, `POST /links?post=`, `DELETE /links/<id>`, `GET /links/<id>/activity`, `POST /links/revoke-all` | the editor panel. The share capability |
 | `GET /notes/pending?post=`, `GET /gate?post=`, `GET /review?post=`, `POST /gate/override` | the editor. `edit_post`; the override also needs the override capability |
+| `GET`, `POST`, `DELETE /publish-when-approved` | what a post is armed for, arming it (`post`, `at`), and cancelling. `GET` and `DELETE` need `edit_post`; `POST` needs the publish capability for that post |
 | `GET /changes?post=`, `POST /changes`, `POST /changes/publish`, `POST /changes/discard`, `POST /changes/undo` | the editor panel. Each checks the post it touches (see Review a change to a live page) |
 | `GET /changes/plan?post=<copy>` | the editor panel. What publishing would keep from edits to the live page, and the parts both sides changed. Needs to publish the copy |
 | `GET /went-live?post=` | the editor panel of a published post. `edit_post` |
@@ -363,6 +380,8 @@ wp axle-review review status <post> [--format=<format>]
 wp axle-review review went-live <post> [--format=<format>]   # each approval next to what went live
 wp axle-review launch create <name> <post>... [--expires=<days>]
 wp axle-review launch list|status|revoke
+wp axle-review publish arm <post> --at=<time>   # go live then, if approved (run as a user who can publish it)
+wp axle-review publish status|cancel <post>
 wp axle-review change request <post> [--porcelain]   # a working copy of a published post
 wp axle-review change list [--format=<format>]
 wp axle-review change plan <copy> [--format=<format>]  # what publishing would keep from live edits, and what clashes

@@ -20,6 +20,7 @@ use AryanX\Axle\Review\Cli\LaunchCommand;
 use AryanX\Axle\Review\Cli\LinkCommand;
 use AryanX\Axle\Review\Cli\NotesCommand;
 use AryanX\Axle\Review\Cli\ChangeCommand;
+use AryanX\Axle\Review\Cli\PublishCommand;
 use AryanX\Axle\Review\Cli\ReviewCommand;
 use AryanX\Axle\Review\Frontend\LaunchView;
 use AryanX\Axle\Review\Frontend\ReviewView;
@@ -27,6 +28,7 @@ use AryanX\Axle\Review\Health\SiteHealth;
 use AryanX\Axle\Review\Rest\ChangeRoutes;
 use AryanX\Axle\Review\Rest\EditorRoutes;
 use AryanX\Axle\Review\Rest\GuestRoutes;
+use AryanX\Axle\Review\Rest\PublishWhenApprovedRoutes;
 use AryanX\Axle\Review\Rest\WentLiveRoutes;
 
 defined( 'ABSPATH' ) || exit;
@@ -121,6 +123,13 @@ final class Plugin {
 	private Changes $changes;
 
 	/**
+	 * Posts that publish themselves once approved.
+	 *
+	 * @var PublishWhenApproved
+	 */
+	private PublishWhenApproved $publish_when_approved;
+
+	/**
 	 * Abilities.
 	 *
 	 * @var Abilities
@@ -157,18 +166,19 @@ final class Plugin {
 	 * Builds the shared objects.
 	 */
 	private function __construct() {
-		$this->settings  = new Settings();
-		$this->links     = new Links();
-		$this->events    = new Events();
-		$this->notes     = new Notes();
-		$this->attacher  = new Attacher();
-		$this->access    = new Access( $this->links, $this->events );
-		$this->approvals = new Approvals( $this->links, $this->notes, $this->events );
-		$this->launches  = new Launches( $this->links, $this->approvals );
-		$this->gate      = new Gate( $this->settings, $this->notes, $this->approvals, $this->launches );
-		$this->alerts    = new Alerts();
-		$this->changes   = new Changes( $this->gate );
-		$this->abilities = new Abilities( $this->notes, $this->gate );
+		$this->settings              = new Settings();
+		$this->links                 = new Links();
+		$this->events                = new Events();
+		$this->notes                 = new Notes();
+		$this->attacher              = new Attacher();
+		$this->access                = new Access( $this->links, $this->events );
+		$this->approvals             = new Approvals( $this->links, $this->notes, $this->events );
+		$this->launches              = new Launches( $this->links, $this->approvals );
+		$this->gate                  = new Gate( $this->settings, $this->notes, $this->approvals, $this->launches );
+		$this->alerts                = new Alerts();
+		$this->changes               = new Changes( $this->gate );
+		$this->publish_when_approved = new PublishWhenApproved( $this->gate, $this->approvals );
+		$this->abilities             = new Abilities( $this->notes, $this->gate );
 	}
 
 	/**
@@ -239,8 +249,10 @@ final class Plugin {
 			new GuestRoutes( $this->links, $this->events, $this->access, $this->notes, $this->attacher, $this->approvals ),
 			new EditorRoutes( $this->settings, $this->links, $this->events, $this->attacher, $this->gate, $this->approvals ),
 			new ChangeRoutes( $this->changes ),
+			$this->publish_when_approved,
 			new WentLive(),
 			new WentLiveRoutes(),
+			new PublishWhenApprovedRoutes( $this->publish_when_approved ),
 			new Inbox( $this->notes, $links_page ),
 			$links_page,
 			new LaunchesPanel( $this->launches, $this->settings ),
@@ -264,6 +276,7 @@ final class Plugin {
 			\WP_CLI::add_command( 'axle-review change', new ChangeCommand( $this->changes ) );
 			\WP_CLI::add_command( 'axle-review launch', new LaunchCommand( $this->launches ) );
 			\WP_CLI::add_command( 'axle-review review', new ReviewCommand( $this->approvals ) );
+			\WP_CLI::add_command( 'axle-review publish', new PublishCommand( $this->publish_when_approved ) );
 			\WP_CLI::add_command( 'axle-review notes', new NotesCommand( $this->notes, $this->attacher, $this->abilities ) );
 			\WP_CLI::add_command( 'axle-review gate check', array( $command, 'gate_check' ) );
 			\WP_CLI::add_command( 'axle-review digest send', array( $command, 'digest_send' ) );

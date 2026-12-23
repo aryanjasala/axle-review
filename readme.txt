@@ -25,6 +25,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * If someone keeps getting the code wrong, you get an email, and they cannot lock the real reviewer out.
 * The link is shown once. Only a hash of it is stored. The one exception is the minute between making a link or a launch and the page reloading: the address waits in a transient for the person who made it, and is deleted as soon as it is shown.
 * See when each link was opened, from which browser family, and how many notes came through it. Revoke one link or all of a post's links.
+* Publish when approved: set a time on a draft and it goes live then by itself, but only if the publish gate passes and the post is approved at that moment. If not, it stays a draft and you get an email with the reason.
 * Links stop working when the post is published, made private or trashed, and when the person who created them is deleted. A **Pause all links** button turns every link off at once after a leak.
 
 **Review a change to a live page:**
