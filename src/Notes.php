@@ -115,12 +115,15 @@ final class Notes {
 			add_comment_meta(
 				(int) $id,
 				'_axr_anchor',
-				wp_json_encode(
-					array(
-						'path'      => (string) ( $anchor['path'] ?? '' ),
-						'hash'      => (string) ( $anchor['hash'] ?? '' ),
-						'blockName' => (string) ( $anchor['blockName'] ?? '' ),
-						'quote'     => $quote,
+				// Meta is unslashed on the way in, which would break the JSON escapes of a quote mark or an accent.
+				wp_slash(
+					(string) wp_json_encode(
+						array(
+							'path'      => (string) ( $anchor['path'] ?? '' ),
+							'hash'      => (string) ( $anchor['hash'] ?? '' ),
+							'blockName' => (string) ( $anchor['blockName'] ?? '' ),
+							'quote'     => $quote,
+						)
 					)
 				),
 				true
