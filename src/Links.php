@@ -201,6 +201,32 @@ final class Links {
 	}
 
 	/**
+	 * Posts with a review-by date due within the lead time or passed, on a link that still stands.
+	 *
+	 * @param int $now   Unix time.
+	 * @param int $lead  Seconds before the review-by time.
+	 * @param int $limit Most posts at a time, latest dates first.
+	 * @return array<int, string> Post ID => earliest due review-by time, UTC.
+	 */
+	public function posts_due( int $now, int $lead, int $limit = 50 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cron, on the plugin's own table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT post_id, MIN(review_by) AS review_by FROM %i WHERE review_by IS NOT NULL AND review_by <= %s AND revoked_at IS NULL AND expires_at > %s GROUP BY post_id ORDER BY MIN(review_by) DESC LIMIT %d',
+				Schema::links_table(),
+				gmdate( 'Y-m-d H:i:s', $now + $lead ),
+				gmdate( 'Y-m-d H:i:s', $now ),
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+
+		return array_column( (array) $rows, 'review_by', 'post_id' );
+	}
+
+	/**
 	 * Marks a link's reminder as sent, once: false when another run did it first.
 	 *
 	 * @param int $id  Link ID.

@@ -36,14 +36,23 @@ final class Reminders implements Service {
 	private Events $events;
 
 	/**
+	 * Approvals, to know which teams have not answered.
+	 *
+	 * @var Approvals|null
+	 */
+	private ?Approvals $approvals;
+
+	/**
 	 * Sets up the reminders.
 	 *
-	 * @param Links  $links  Links.
-	 * @param Events $events Events.
+	 * @param Links          $links     Links.
+	 * @param Events         $events    Events.
+	 * @param Approvals|null $approvals Approvals.
 	 */
-	public function __construct( Links $links, Events $events ) {
-		$this->links  = $links;
-		$this->events = $events;
+	public function __construct( Links $links, Events $events, ?Approvals $approvals = null ) {
+		$this->links     = $links;
+		$this->events    = $events;
+		$this->approvals = $approvals;
 	}
 
 	/**
@@ -90,7 +99,69 @@ final class Reminders implements Service {
 			}
 		}
 
+		return $sent + $this->send_to_missing_teams( $now );
+	}
+
+	/**
+	 * A team link without a date of its own is reminded when the post's
+	 * review-by date comes up and its team has still not approved.
+	 *
+	 * @param int $now Unix time.
+	 * @return int Reminders sent.
+	 */
+	private function send_to_missing_teams( int $now ): int {
+		if ( ! $this->approvals ) {
+			return 0;
+		}
+
+		$sent = 0;
+		foreach ( $this->links->posts_due( $now, self::lead() ) as $post_id => $review_by ) {
+			$post = get_post( (int) $post_id );
+			if ( ! $post || in_array( $post->post_status, Links::dead_statuses(), true ) ) {
+				continue;
+			}
+
+			$missing = $this->missing_teams( $post );
+			if ( ! $missing ) {
+				continue;
+			}
+
+			foreach ( $this->links->for_post( (int) $post->ID ) as $link ) {
+				if ( 'active' !== $link['status'] || '' !== $link['decision'] || '' === $link['email'] || '' !== (string) $link['review_by'] || '' !== (string) $link['reminded_at'] ) {
+					continue;
+				}
+				// As for dated links: none straight after the link was sent.
+				if ( (int) strtotime( (string) $link['created_at'] . ' UTC' ) > $now - HOUR_IN_SECONDS || ! isset( $missing[ Approvals::team_key( (string) $link['label'] ) ] ) ) {
+					continue;
+				}
+
+				$link['review_by'] = (string) $review_by;
+				if ( $this->links->claim_reminder( (int) $link['id'], $now ) && $this->remind( $link ) ) {
+					++$sent;
+				}
+			}
+		}
+
 		return $sent;
+	}
+
+	/**
+	 * The teams a post still waits for.
+	 *
+	 * @param \WP_Post $post Post.
+	 * @return array<string, string> Key => name.
+	 */
+	private function missing_teams( \WP_Post $post ): array {
+		if ( ! $this->approvals || ! Approvals::required_teams( $post ) ) {
+			return array();
+		}
+
+		$missing = array();
+		foreach ( $this->approvals->gate_count( $post )['missing'] as $team ) {
+			$missing[ Approvals::team_key( $team ) ] = $team;
+		}
+
+		return $missing;
 	}
 
 	/**
@@ -133,6 +204,13 @@ final class Reminders implements Service {
 			$url,
 			$until
 		);
+
+		$waiting = $post ? $this->missing_teams( $post ) : array();
+		$team    = $waiting[ Approvals::team_key( (string) $link['label'] ) ] ?? '';
+		if ( '' !== $team ) {
+			/* translators: %s: team name, such as "Legal". */
+			$message .= "\n\n" . sprintf( __( 'This post cannot be published until %s approves it.', 'axle-review' ), $team );
+		}
 
 		$context = array( 'link' => $link );
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One reminder per link, to its reviewer.
