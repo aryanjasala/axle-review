@@ -348,6 +348,9 @@ final class Launches implements Service {
 				$decision     = (string) $link['decision'];
 				if ( Approvals::CHANGES_REQUESTED === $decision ) {
 					$item['state'] = 'changes';
+				} elseif ( Approvals::APPROVED === $decision && 'revoked' === $link['status'] && ! $item['live'] && '' === (string) ( $launch['revoked_at'] ?? '' ) ) {
+					// Revoking a link takes its approval back, as the publish gate does. Publishing revokes links too, so live posts keep theirs.
+					$item['state'] = 'waiting';
 				} elseif ( Approvals::APPROVED === $decision ) {
 					$edited        = $item['live'] ? '' !== $link['outdated_at'] : (bool) $this->approvals->link_state( $link, $post )['outdated'];
 					$item['state'] = $edited ? 'edited' : 'approved';
