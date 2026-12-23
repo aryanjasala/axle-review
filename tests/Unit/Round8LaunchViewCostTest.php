@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\Review\Tests\Unit;
 
+use AryanX\Axle\Review\Fingerprint;
 use AryanX\Axle\Review\Launches;
 use AryanX\Axle\Review\Links;
 use Brain\Monkey\Functions;
@@ -70,5 +71,34 @@ final class Round8LaunchViewCostTest extends ReviewTestCase {
 		Functions\when( 'parse_blocks' )->justReturn( array() );
 
 		$this->assertSame( 'edited', $this->item( true )['state'] );
+	}
+
+	public function test_the_gate_judges_the_text_the_save_brings(): void {
+		Functions\when( 'parse_blocks' )->justReturn( array() );
+		$stored              = get_post( 9 );
+		$edited              = clone $stored;
+		$edited->post_title  = 'Not what was approved';
+		$row                 = $this->link_row(
+			array(
+				'id'                => '7',
+				'post_id'           => '9',
+				'decision'          => 'approved',
+				'decision_snapshot' => wp_json_encode( Fingerprint::of( $stored ) ),
+			)
+		);
+		$this->wpdb->rows    = array( $row, $row );
+		$launch              = array(
+			'id'      => 1,
+			'members' => array(
+				array(
+					'post' => 9,
+					'link' => 7,
+				),
+			),
+		);
+		$launches            = new Launches( new Links(), $this->approvals() );
+
+		$this->assertTrue( $launches->state( $launch, '', true, $stored )['approved'] );
+		$this->assertFalse( $launches->state( $launch, '', true, $edited )['approved'] );
 	}
 }

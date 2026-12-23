@@ -201,7 +201,8 @@ final class Links {
 	}
 
 	/**
-	 * Posts with a review-by date due within the lead time or passed, on a link that still stands.
+	 * Posts with a review-by date that comes up within the lead time, on a link that still stands. A date that has gone by
+	 * is no date to ask someone else to answer by.
 	 *
 	 * @param int $now   Unix time.
 	 * @param int $lead  Seconds before the review-by time.
@@ -214,8 +215,9 @@ final class Links {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cron, on the plugin's own table.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT post_id, MIN(review_by) AS review_by FROM %i WHERE review_by IS NOT NULL AND review_by <= %s AND revoked_at IS NULL AND expires_at > %s GROUP BY post_id ORDER BY MIN(review_by) DESC LIMIT %d',
+				'SELECT post_id, MIN(review_by) AS review_by FROM %i WHERE review_by > %s AND review_by <= %s AND revoked_at IS NULL AND expires_at > %s GROUP BY post_id ORDER BY MIN(review_by) DESC LIMIT %d',
 				Schema::links_table(),
+				gmdate( 'Y-m-d H:i:s', $now ),
 				gmdate( 'Y-m-d H:i:s', $now + $lead ),
 				gmdate( 'Y-m-d H:i:s', $now ),
 				max( 1, $limit )

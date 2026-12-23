@@ -11,6 +11,8 @@ use AryanX\Axle\Review\Approvals;
 use AryanX\Axle\Review\Reminders;
 use AryanX\Axle\Review\Links;
 use AryanX\Axle\Review\Events;
+use AryanX\Axle\Review\Gate;
+use AryanX\Axle\Review\Notes;
 use AryanX\Axle\Review\Settings;
 use Brain\Monkey\Functions;
 
@@ -26,14 +28,22 @@ final class Round8TeamListsTest extends ReviewTestCase {
 	 */
 	private array $meta = array();
 
+	/**
+	 * The saved settings.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $settings = array();
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->meta = array();
-		$settings = array(
+		$this->settings = array(
+			'gate_enabled'    => true,
 			'gate_teams'      => array( 'Legal' ),
 			'gate_type_teams' => array( 'page' => array( 'Brand' ) ),
 		);
-		Functions\when( 'get_option' )->alias( static fn( $name ) => Settings::OPTION === $name ? $settings : '' );
+		Functions\when( 'get_option' )->alias( fn( $name ) => Settings::OPTION === $name ? $this->settings : '' );
 		Functions\when( 'get_post_meta' )->alias( fn( $id, $key ) => $this->meta[ $key ] ?? '' );
 		Functions\when( 'parse_blocks' )->justReturn( array() );
 	}
@@ -72,7 +82,16 @@ final class Round8TeamListsTest extends ReviewTestCase {
 		$this->assertSame( array( 'page' => array( 'Brand' ) ), $clean['gate_type_teams'] );
 	}
 
-	public function test_an_undated_link_of_a_missing_team_is_reminded_on_the_posts_date(): void {
+	/**
+	 * Runs the reminders for a draft with an undated Legal link and a date due in an hour.
+	 *
+	 * @return array[] Address and message per email.
+	 */
+	private function reminders(): array {
+		Functions\when( 'get_post_types' )->justReturn( array( 'post' ) );
+		Functions\when( 'post_type_supports' )->justReturn( true );
+		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_all_post_type_supports' )->justReturn( array() );
 		Functions\when( 'get_post' )->justReturn(
 			new \WP_Post(
 				array(
@@ -114,10 +133,24 @@ final class Round8TeamListsTest extends ReviewTestCase {
 		$this->wpdb->lists[] = array( $row );
 		$this->wpdb->rows[]  = $row;
 
-		$count = ( new Reminders( new Links(), new Events(), $this->approvals() ) )->send_due();
+		$gate = new Gate( new Settings(), new Notes(), $this->approvals() );
+		$count = ( new Reminders( new Links(), new Events(), $this->approvals(), $gate ) )->send_due();
+		$this->assertCount( $count, $sent );
 
-		$this->assertSame( 1, $count );
+		return $sent;
+	}
+
+	public function test_an_undated_link_of_a_missing_team_is_reminded_on_the_posts_date(): void {
+		$sent = $this->reminders();
+
+		$this->assertCount( 1, $sent );
 		$this->assertSame( 'legal@example.com', $sent[0][0] );
 		$this->assertStringContainsString( 'until Legal approves it', $sent[0][1] );
+	}
+
+	public function test_no_team_is_reminded_when_the_gate_is_off(): void {
+		$this->settings['gate_enabled'] = false;
+
+		$this->assertSame( array(), $this->reminders() );
 	}
 }

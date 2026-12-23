@@ -317,12 +317,13 @@ final class Launches implements Service {
 	 * its approval is judged as it stood when it went live). The launch is
 	 * approved only when every post is approved or live-and-approved.
 	 *
-	 * @param array  $launch Launch.
-	 * @param string $token  The launch token, to tell whether each post's own link still opens from it. Empty skips that check.
-	 * @param bool   $fresh  Compare each approval with the post as it is now, as the publish gate does. Screens read the mark a save leaves instead, which is much cheaper.
+	 * @param array         $launch Launch.
+	 * @param string        $token  The launch token, to tell whether each post's own link still opens from it. Empty skips that check.
+	 * @param bool          $fresh  Compare each approval with the post as it is now, as the publish gate does. Screens read the mark a save leaves instead, which is much cheaper.
+	 * @param \WP_Post|null $candidate One of the posts as it will be after a save, judged instead of the stored one.
 	 * @return array{approved: bool, total: int, ready: int, posts: array<int, array>, text: string}
 	 */
-	public function state( array $launch, string $token = '', bool $fresh = false ): array {
+	public function state( array $launch, string $token = '', bool $fresh = false, ?\WP_Post $candidate = null ): array {
 		$posts = array();
 		$ready = 0;
 
@@ -356,7 +357,7 @@ final class Launches implements Service {
 				} elseif ( Approvals::APPROVED === $decision ) {
 					$edited = '' !== $link['outdated_at'];
 					if ( $fresh && ! $item['live'] ) {
-						$edited = $this->approvals->edited_since( $link, $post );
+						$edited = $this->approvals->edited_since( $link, $candidate && $candidate->ID === $post->ID ? $candidate : $post );
 					}
 					$item['state'] = $edited ? 'edited' : 'approved';
 				}
@@ -404,7 +405,7 @@ final class Launches implements Service {
 	/**
 	 * The launch that holds a post back from publishing, if there is one.
 	 *
-	 * @param \WP_Post $post Post about to go live.
+	 * @param \WP_Post $post Post about to go live, with the fields the save changes.
 	 * @return array{launch: array, ready: int, total: int}|null Null when no open launch with this post is waiting on anything.
 	 */
 	public function holding( \WP_Post $post ): ?array {
@@ -423,7 +424,7 @@ final class Launches implements Service {
 			if ( ! self::open( $launch ) ) {
 				continue;
 			}
-			$state = $this->state( $launch, '', true );
+			$state = $this->state( $launch, '', true, $post );
 			if ( ! $state['approved'] ) {
 				return array(
 					'launch' => $launch,

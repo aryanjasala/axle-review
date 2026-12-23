@@ -43,13 +43,22 @@ final class Reminders implements Service {
 	private ?Approvals $approvals;
 
 	/**
+	 * The gate, to know whether a post waits for its teams at all.
+	 *
+	 * @var Gate|null
+	 */
+	private ?Gate $gate;
+
+	/**
 	 * Sets up the reminders.
 	 *
 	 * @param Links          $links     Links.
 	 * @param Events         $events    Events.
 	 * @param Approvals|null $approvals Approvals.
+	 * @param Gate|null      $gate      Gate.
 	 */
-	public function __construct( Links $links, Events $events, ?Approvals $approvals = null ) {
+	public function __construct( Links $links, Events $events, ?Approvals $approvals = null, ?Gate $gate = null ) {
+		$this->gate      = $gate;
 		$this->links     = $links;
 		$this->events    = $events;
 		$this->approvals = $approvals;
@@ -152,7 +161,7 @@ final class Reminders implements Service {
 	 * @return array<string, string> Key => name.
 	 */
 	private function missing_teams( \WP_Post $post ): array {
-		if ( ! $this->approvals || ! Approvals::required_teams( $post ) ) {
+		if ( ! $this->approvals || ! $this->gate || ! $this->gate->enabled_for( $post ) || ! Approvals::required_teams( $post ) ) {
 			return array();
 		}
 
