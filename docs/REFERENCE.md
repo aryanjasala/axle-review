@@ -187,6 +187,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_fingerprint_taxonomies` | `( string[] $names, WP_Post $post )`. Taxonomies whose terms an approval covers. Default the public ones |
 | `axle_review_change_merge_live_edits` | `( bool $merge, WP_Post $copy, WP_Post $original )`. Whether publishing a change keeps edits made to the live page meanwhile. False asks to replace or cancel. Default true |
 | `axle_review_launch_draft_limit` | `( int $limit )`. How many of the most recently edited drafts the Make a launch form lists. Default 100, between 10 and 500 |
+| `axle_review_launches_per_page` | `( int $per_page )`. How many launches one page of the launches table shows. Default 20, between 1 and 200 |
 | `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
 | `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
 | `axle_review_publish_when_capability` | `( string $capability )`. Meta capability, checked against the post, to arm it and for it to publish. Default `publish_post` |
