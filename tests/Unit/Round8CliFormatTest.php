@@ -7,6 +7,8 @@
 
 namespace AryanX\Axle\Review\Tests\Unit;
 
+use AryanX\Axle\Review\Changes;
+use AryanX\Axle\Review\Cli\ChangeCommand;
 use AryanX\Axle\Review\Cli\ReviewCommand;
 use Brain\Monkey\Functions;
 
@@ -40,6 +42,22 @@ final class Round8CliFormatTest extends ReviewTestCase {
 	public function test_a_post_with_no_kept_approval_is_an_empty_list(): void {
 		$this->assertSame( "[]\n", $this->output( 'csv' ) );
 		$this->assertSame( "[]\n", $this->output( 'yaml' ) );
+	}
+
+	public function test_a_change_plan_with_no_conflicts_is_an_empty_list(): void {
+		$changes = ( new \ReflectionClass( Changes::class ) )->newInstanceWithoutConstructor();
+		$reflect = new \ReflectionClass( ChangeCommand::class );
+		$command = $reflect->newInstanceWithoutConstructor();
+		$held    = $reflect->getProperty( 'changes' );
+		$held->setAccessible( true );
+		$held->setValue( $command, $changes );
+		Functions\when( 'get_post_meta' )->alias( static fn( $id, $key = '', $single = false ) => $single ? '' : array() );
+		Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+
+		ob_start();
+		$command->plan( array( '9' ), array( 'format' => 'json' ) );
+
+		$this->assertSame( "[]\n", (string) ob_get_clean() );
 	}
 
 	public function test_the_table_still_says_why(): void {
