@@ -8,7 +8,6 @@
 namespace AryanX\Axle\Review\Admin;
 
 use AryanX\Axle\Review\Launches;
-use AryanX\Axle\Review\Links;
 use AryanX\Axle\Review\Service;
 use AryanX\Axle\Review\Settings;
 
@@ -99,32 +98,14 @@ final class LaunchesPanel implements Service {
 		echo '<section class="axle-card axle-rv-launches" id="axle-rv-launches"><h2 class="axle-card__title">' . esc_html__( 'Launches', 'axle-review' ) . '</h2>';
 		echo '<p>' . esc_html__( 'One link for drafts that go out together. The reviewer opens one page, sees every draft and answers on each. While any draft in a launch is unapproved, the publish gate holds back all of them.', 'axle-review' ) . '</p>';
 
-		$rows = array_filter( $this->launches->all( 50 ), fn( $launch ) => $this->may_see( $launch ) );
+		// Every launch is checked for who may see it before paging, so no page comes up short.
+		$rows = array_values( array_filter( $this->launches->all( 5000 ), fn( $launch ) => $this->may_see( $launch ) ) );
 		if ( $rows ) {
-			echo '<div class="axle-scroll"><table class="widefat striped"><thead><tr>';
-			foreach ( array( __( 'Launch', 'axle-review' ), __( 'Posts', 'axle-review' ), __( 'Approved', 'axle-review' ), __( 'Expires', 'axle-review' ), __( 'Actions', 'axle-review' ) ) as $head ) {
-				echo '<th scope="col">' . esc_html( $head ) . '</th>';
-			}
-			echo '</tr></thead><tbody>';
-			foreach ( $rows as $launch ) {
-				$state = $this->launches->state( $launch );
-				$open  = Launches::open( $launch );
-				echo '<tr><td>' . esc_html( (string) $launch['name'] ) . '</td>';
-				echo '<td>' . esc_html( implode( ', ', array_map( static fn( $item ) => '' === $item['title'] ? (string) $item['post'] : $item['title'], $state['posts'] ) ) ) . '</td>';
-				echo '<td>' . esc_html( '' !== $launch['revoked_at'] ? __( 'Revoked', 'axle-review' ) : $state['text'] ) . '</td>';
-				echo '<td>' . ( $open && '' !== $launch['expires_at'] ? '<time datetime="' . esc_attr( Links::iso( (string) $launch['expires_at'] ) ) . '">' . esc_html( get_date_from_gmt( (string) $launch['expires_at'], get_option( 'date_format' ) ) ) . '</time>' : esc_html__( 'Ended', 'axle-review' ) ) . '</td><td>';
-				if ( '' === $launch['revoked_at'] ) {
-					printf(
-						'<a href="%1$s" class="submitdelete" data-axle-rv-confirm="%3$s" data-axle-rv-confirm-label="%4$s">%2$s</a>',
-						esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=axle_review_revoke_launch&launch=' . (int) $launch['id'] ), 'axle_review_revoke_launch_' . (int) $launch['id'] ) ),
-						esc_html__( 'Revoke', 'axle-review' ),
-						esc_attr__( 'Revoke this launch? Its address and the review link of every draft in it stop working, and a revoked link cannot be turned back on. Make a new launch instead.', 'axle-review' ),
-						esc_attr__( 'Revoke launch', 'axle-review' )
-					);
-				}
-				echo '</td></tr>';
-			}
-			echo '</tbody></table></div>';
+			$table = new LaunchesTable( $this->launches, $rows );
+			$table->prepare_items();
+			echo '<div class="axle-scroll">';
+			$table->display();
+			echo '</div>';
 		}
 
 		$candidates = $this->candidates();
