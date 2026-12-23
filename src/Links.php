@@ -59,11 +59,18 @@ final class Links {
 			return $review_by;
 		}
 
+		$label   = mb_substr( sanitize_text_field( (string) ( $args['label'] ?? '' ) ), 0, 191 );
+		$creator = (int) ( $args['created_by'] ?? get_current_user_id() );
+		$teams   = array_map( array( Approvals::class, 'team_key' ), Approvals::required_teams( $post ) );
+		if ( in_array( Approvals::team_key( $label ), $teams, true ) && ! Approvals::can_sign_for_teams( $creator ) ) {
+			return new \WP_Error( 'axle_review_team_link', __( 'This label names a team that must approve. Ask someone who can publish past the gate, such as an editor, to make that link.', 'axle-review' ), array( 'status' => 403 ) );
+		}
+
 		$row = array(
 			'post_id'       => (int) $post->ID,
 			'token_hash'    => self::hash( $token ),
-			'label'         => mb_substr( sanitize_text_field( (string) ( $args['label'] ?? '' ) ), 0, 191 ),
-			'created_by'    => (int) ( $args['created_by'] ?? get_current_user_id() ),
+			'label'         => $label,
+			'created_by'    => $creator,
 			'created_at'    => gmdate( 'Y-m-d H:i:s' ),
 			'expires_at'    => gmdate( 'Y-m-d H:i:s', time() + $expires ),
 			'max_views'     => $max_views,
