@@ -127,7 +127,7 @@ A **launch** is a named set of drafts that go out together. **Dashboard > Notes 
 
 The launch address is the only secret. Each post's own token is derived from it with an HMAC, so nothing is stored in the clear, and only the hash of the launch address is kept. Like a plain review link, the launch address has no password or email code of its own: share it with people you would share the drafts with.
 
-The launch counts as approved only when every post in it is approved and not edited since. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
+The launch counts as approved only when every post in it is approved and not edited since. Revoking a member's link takes its approval back, unless the post is already live. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
 
 ## Publish when approved
 
