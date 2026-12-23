@@ -250,12 +250,12 @@ final class PublishWhenApproved implements Service {
 		$previous     = get_current_user_id();
 		$this->firing = true;
 		wp_set_current_user( $armed['by'] );
-		$result = wp_update_post(
+		// Only the status changes. Without this, someone who may not write unfiltered HTML would strip an embed from the approved text.
+		$result = Changes::write_stored(
 			array(
 				'ID'          => $post_id,
 				'post_status' => 'publish',
-			),
-			true
+			)
 		);
 		wp_set_current_user( $previous );
 		$this->firing = false;
