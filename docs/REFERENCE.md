@@ -180,6 +180,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_change_merge_plan` | `( array $plan, WP_Post $copy, WP_Post $original )`. What publishing will keep and which parts clash: `kept`, `conflicts`, `open`, `keep`, `parts` |
 | `axle_review_snapshot_text_limit` | `( int $limit )`. Characters of each block kept in a went-live snapshot. Default 400 |
 | `axle_review_snapshot_max_blocks` | `( int $max )`. Blocks kept in a snapshot. Default 400 |
+| `axle_review_record_went_live` | `( bool $record, WP_Post $post )`. Whether the text of a post is kept as it goes live. Default true only for a post that had a review link |
 | `axle_review_went_live_report` | `( array $report, WP_Post $post )`. The report of what went live next to what was approved |
 | `axle_review_launch_max_posts` | `( int $max )`. Posts in one launch. Default 50, at least 2 |
 | `axle_review_launch_holds` | `( bool $hold, WP_Post $post )`. Whether an unapproved launch holds back its posts at the gate. Default true |

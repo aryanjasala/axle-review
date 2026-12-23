@@ -47,7 +47,19 @@ final class WentLive implements Service {
 	 * @param mixed  $post Post.
 	 */
 	public function on_status( $to, $from, $post ): void {
-		if ( 'publish' === $to && 'publish' !== $from && $post instanceof \WP_Post && in_array( $post->post_type, Settings::post_types(), true ) ) {
+		if ( 'publish' !== $to || 'publish' === $from || ! $post instanceof \WP_Post || ! in_array( $post->post_type, Settings::post_types(), true ) ) {
+			return;
+		}
+
+		/**
+		 * Filters whether the text of a post is kept as it goes live. By default
+		 * only a post that had a review link is, because nothing else is compared
+		 * with it.
+		 *
+		 * @param bool     $record Whether to keep it.
+		 * @param \WP_Post $post   The post going live.
+		 */
+		if ( apply_filters( 'axle_review_record_went_live', ( new Links() )->has_any( (int) $post->ID ), $post ) ) {
 			self::record_live( $post );
 		}
 	}

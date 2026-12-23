@@ -366,6 +366,19 @@ final class Links {
 	}
 
 	/**
+	 * Whether a post ever had a review link.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public function has_any( int $post_id ): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Always the live rows.
+		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE post_id = %d LIMIT 1', Schema::links_table(), $post_id ) );
+	}
+
+	/**
 	 * The review state of many posts in one query, for list screens: no snapshots are read.
 	 *
 	 * @param int[] $post_ids Post IDs.
