@@ -23,6 +23,7 @@ defined( 'ABSPATH' ) || exit;
 final class Approvals implements Service {
 
 	public const APPROVED          = 'approved';
+	public const META_TEAMS        = '_axr_teams';
 	public const CHANGES_REQUESTED = 'changes_requested';
 
 	/**
@@ -461,11 +462,11 @@ final class Approvals implements Service {
 	}
 
 	/**
-	 * Approvals that count towards the gate.
+	 * Approvals that count towards the gate. One person holding several links counts once.
 	 *
 	 * @param \WP_Post   $post      Post, as it will be after the save.
 	 * @param array|null $current   Snapshot of that post.
-	 * @return array{required: int, counted: int, approved: int, outdated: int, fresh_only: bool, teams: string[], missing: string[], met: bool}
+	 * @return array{required: int, counted: int, approved: int, outdated: int, repeats: int, fresh_only: bool, teams: string[], missing: string[], met: bool}
 	 */
 	public function gate_count( \WP_Post $post, ?array $current = null ): array {
 		$required   = self::required_approvals();
@@ -475,6 +476,7 @@ final class Approvals implements Service {
 		$outdated   = 0;
 		$teams      = self::required_teams( $post );
 		$covered    = array();
+		$counting   = array();
 
 		foreach ( $this->links->for_post( (int) $post->ID ) as $link ) {
 			if ( self::APPROVED !== $link['decision'] || 'revoked' === $link['status'] ) {
@@ -487,12 +489,13 @@ final class Approvals implements Service {
 			if ( ! $fresh ) {
 				++$outdated;
 			}
-			if ( $fresh || ! $fresh_only ) {
+			if ( ( $fresh || ! $fresh_only ) && self::can_sign_for_teams( (int) $link['created_by'] ) ) {
 				$covered[ self::team_key( (string) $link['label'] ) ] = true;
+				$counting[] = $link;
 			}
 		}
 
-		$counted = $fresh_only ? $approved - $outdated : $approved;
+		$counted = self::people( $counting );
 		$missing = array_values( array_filter( $teams, static fn( $team ): bool => ! isset( $covered[ self::team_key( $team ) ] ) ) );
 
 		return array(
@@ -500,6 +503,7 @@ final class Approvals implements Service {
 			'counted'    => $counted,
 			'approved'   => $approved,
 			'outdated'   => $outdated,
+			'repeats'    => count( $counting ) - $counted,
 			'fresh_only' => $fresh_only,
 			'teams'      => $teams,
 			'missing'    => $missing,
@@ -508,25 +512,137 @@ final class Approvals implements Service {
 	}
 
 	/**
+	 * How many different people approved through some links.
+	 *
+	 * Links with the same email address are one person. A link without an address
+	 * is matched on the name its reviewer typed, ignoring case and spacing, so it
+	 * joins an addressed link signed with the same name. Two different addresses
+	 * are two people, whatever the names.
+	 *
+	 * @param array[] $links Approved links.
+	 * @return int
+	 */
+	private static function people( array $links ): int {
+		$emails = array();
+		$names  = array();
+		$others = array();
+
+		foreach ( $links as $link ) {
+			$email = strtolower( trim( (string) ( $link['email'] ?? '' ) ) );
+			if ( '' !== $email ) {
+				$emails[ $email ]                                        = true;
+				$names[ self::name_key( $link['reviewer_name'] ?? '' ) ] = true;
+			}
+		}
+
+		foreach ( $links as $link ) {
+			if ( '' !== trim( (string) ( $link['email'] ?? '' ) ) ) {
+				continue;
+			}
+			$name = self::name_key( $link['reviewer_name'] ?? '' );
+			if ( '' === $name ) {
+				$others[ 'link ' . (int) $link['id'] ] = true;
+			} elseif ( ! isset( $names[ $name ] ) ) {
+				$others[ 'name ' . $name ] = true;
+			}
+		}
+
+		return count( $emails ) + count( $others );
+	}
+
+	/**
+	 * A reviewer's name as compared between links.
+	 *
+	 * @param mixed $name Name.
+	 * @return string
+	 */
+	private static function name_key( $name ): string {
+		return mb_strtolower( trim( (string) preg_replace( '/\\s+/u', ' ', (string) $name ) ) );
+	}
+
+	/**
 	 * The teams that must each approve before the gate lets a post out.
 	 *
 	 * A link belongs to a team when its label is the team's name, ignoring case
-	 * and spaces at the ends. One fresh approval from any link of a team covers it.
+	 * and spaces at the ends, and whoever made it may publish past the gate. One
+	 * fresh approval from any link of a team covers it.
 	 *
 	 * @param \WP_Post|null $post Post the list is for.
 	 * @return string[]
 	 */
 	public static function required_teams( ?\WP_Post $post = null ): array {
 		$settings = get_option( Settings::OPTION, array() );
-		$teams    = Settings::clean_teams( is_array( $settings ) ? ( $settings['gate_teams'] ?? array() ) : array() );
+		$settings = is_array( $settings ) ? $settings : array();
+		$teams    = $post ? self::post_teams( (int) $post->ID ) : array();
+		if ( ! $teams && $post ) {
+			$teams = Settings::clean_teams( $settings['gate_type_teams'][ $post->post_type ] ?? array() );
+		}
+		$teams = $teams ? $teams : Settings::clean_teams( $settings['gate_teams'] ?? array() );
 
 		/**
 		 * Filters the teams that must each approve before a post is published.
 		 *
-		 * @param string[]      $teams Team names, from Settings > Writing > Review. Empty asks for none.
+		 * @param string[]      $teams Team names, the post's own list, else its post type's, else the site's. Empty asks for none.
 		 * @param \WP_Post|null $post  The post, when there is one.
 		 */
 		return Settings::clean_teams( apply_filters( 'axle_review_gate_required_teams', $teams, $post ) );
+	}
+
+	/**
+	 * The team list set on one post. A working copy of a live page follows the page.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string[] Empty when the post follows its post type or the site.
+	 */
+	public static function post_teams( int $post_id ): array {
+		if ( $post_id <= 0 ) {
+			return array();
+		}
+
+		$original = Changes::original_of( $post_id );
+
+		return Settings::clean_teams( get_post_meta( $original ? $original : $post_id, self::META_TEAMS, true ) );
+	}
+
+	/**
+	 * Saves the team list of one post. The caller checks the permission.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param mixed $teams   List, or text with one team per line. Empty removes the post's own list.
+	 * @return string[] The list as saved.
+	 */
+	public static function save_post_teams( int $post_id, $teams ): array {
+		$teams    = Settings::clean_teams( $teams );
+		$original = Changes::original_of( $post_id );
+		$post_id  = $original ? $original : $post_id;
+
+		if ( $teams ) {
+			update_post_meta( $post_id, self::META_TEAMS, wp_slash( $teams ) );
+		} else {
+			delete_post_meta( $post_id, self::META_TEAMS );
+		}
+
+		/**
+		 * Fires after the team list of a post was saved.
+		 *
+		 * @param int      $post_id Post ID.
+		 * @param string[] $teams   The post's own list, empty when it has none.
+		 */
+		do_action( 'axle_review_post_teams_saved', $post_id, $teams );
+
+		return $teams;
+	}
+
+	/**
+	 * Whether links a user makes can speak for a team. A team's approval is as
+	 * strong as the gate, so it takes the capability to publish past it. User 0
+	 * is WP-CLI or code with no user set.
+	 *
+	 * @param int $user_id Who makes, or made, the link.
+	 * @return bool
+	 */
+	public static function can_sign_for_teams( int $user_id ): bool {
+		return 0 === $user_id || user_can( $user_id, Settings::gate_override_capability() );
 	}
 
 	/**

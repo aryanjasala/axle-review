@@ -59,11 +59,18 @@ final class Links {
 			return $review_by;
 		}
 
+		$label   = mb_substr( sanitize_text_field( (string) ( $args['label'] ?? '' ) ), 0, 191 );
+		$creator = (int) ( $args['created_by'] ?? get_current_user_id() );
+		$teams   = array_map( array( Approvals::class, 'team_key' ), Approvals::required_teams( $post ) );
+		if ( in_array( Approvals::team_key( $label ), $teams, true ) && ! Approvals::can_sign_for_teams( $creator ) ) {
+			return new \WP_Error( 'axle_review_team_link', __( 'This label names a team that must approve. Ask someone who can publish past the gate, such as an editor, to make that link.', 'axle-review' ), array( 'status' => 403 ) );
+		}
+
 		$row = array(
 			'post_id'       => (int) $post->ID,
 			'token_hash'    => self::hash( $token ),
-			'label'         => mb_substr( sanitize_text_field( (string) ( $args['label'] ?? '' ) ), 0, 191 ),
-			'created_by'    => (int) ( $args['created_by'] ?? get_current_user_id() ),
+			'label'         => $label,
+			'created_by'    => $creator,
 			'created_at'    => gmdate( 'Y-m-d H:i:s' ),
 			'expires_at'    => gmdate( 'Y-m-d H:i:s', time() + $expires ),
 			'max_views'     => $max_views,
@@ -191,6 +198,32 @@ final class Links {
 		);
 
 		return array_map( array( self::class, 'normalize' ), (array) $rows );
+	}
+
+	/**
+	 * Posts with a review-by date due within the lead time or passed, on a link that still stands.
+	 *
+	 * @param int $now   Unix time.
+	 * @param int $lead  Seconds before the review-by time.
+	 * @param int $limit Most posts at a time, latest dates first.
+	 * @return array<int, string> Post ID => earliest due review-by time, UTC.
+	 */
+	public function posts_due( int $now, int $lead, int $limit = 50 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cron, on the plugin's own table.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT post_id, MIN(review_by) AS review_by FROM %i WHERE review_by IS NOT NULL AND review_by <= %s AND revoked_at IS NULL AND expires_at > %s GROUP BY post_id ORDER BY MIN(review_by) DESC LIMIT %d',
+				Schema::links_table(),
+				gmdate( 'Y-m-d H:i:s', $now + $lead ),
+				gmdate( 'Y-m-d H:i:s', $now ),
+				max( 1, $limit )
+			),
+			ARRAY_A
+		);
+
+		return array_column( (array) $rows, 'review_by', 'post_id' );
 	}
 
 	/**

@@ -115,12 +115,15 @@ final class Notes {
 			add_comment_meta(
 				(int) $id,
 				'_axr_anchor',
-				wp_json_encode(
-					array(
-						'path'      => (string) ( $anchor['path'] ?? '' ),
-						'hash'      => (string) ( $anchor['hash'] ?? '' ),
-						'blockName' => (string) ( $anchor['blockName'] ?? '' ),
-						'quote'     => $quote,
+				// Meta is unslashed on the way in, which would break the JSON escapes of a quote mark or an accent.
+				wp_slash(
+					(string) wp_json_encode(
+						array(
+							'path'      => (string) ( $anchor['path'] ?? '' ),
+							'hash'      => (string) ( $anchor['hash'] ?? '' ),
+							'blockName' => (string) ( $anchor['blockName'] ?? '' ),
+							'quote'     => $quote,
+						)
 					)
 				),
 				true
@@ -391,12 +394,11 @@ final class Notes {
 		if ( null !== $path ) {
 			$changed = Anchor::add_note_id( $blocks, $path, $id, Anchor::shape() );
 			if ( null !== $changed ) {
-				wp_update_post(
-					wp_slash(
-						array(
-							'ID'           => $post_id,
-							'post_content' => serialize_blocks( $changed ),
-						)
+				// Only the note ID is new. The rest is stored text, which the author's own HTML rights must not strip.
+				Changes::write_stored(
+					array(
+						'ID'           => $post_id,
+						'post_content' => serialize_blocks( $changed ),
 					)
 				);
 			}
