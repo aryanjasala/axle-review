@@ -54,6 +54,20 @@ final class LaunchesPanel implements Service {
 	}
 
 	/**
+	 * How many recent drafts the Make a launch form lists.
+	 *
+	 * @return int
+	 */
+	private static function candidate_limit(): int {
+		/**
+		 * Filters how many of the most recently edited drafts the Make a launch form lists.
+		 *
+		 * @param int $limit Default 100, between 10 and 500.
+		 */
+		return max( 10, min( 500, (int) apply_filters( 'axle_review_launch_draft_limit', 100 ) ) );
+	}
+
+	/**
 	 * The drafts a launch can hold: the user's own picks among posts they may share.
 	 *
 	 * @return \WP_Post[]
@@ -63,7 +77,7 @@ final class LaunchesPanel implements Service {
 			array(
 				'post_type'      => Settings::post_types(),
 				'post_status'    => array( 'draft', 'pending', 'future' ),
-				'posts_per_page' => 100,
+				'posts_per_page' => self::candidate_limit(),
 				'orderby'        => 'modified',
 				'order'          => 'DESC',
 				'no_found_rows'  => true,
@@ -125,11 +139,13 @@ final class LaunchesPanel implements Service {
 		wp_nonce_field( 'axle_review_create_launch' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf( '<tr><th scope="row"><label for="axle-rv-launch-name">%1$s</label></th><td><input type="text" id="axle-rv-launch-name" name="name" class="regular-text" required></td></tr>', esc_html__( 'Name', 'axle-review' ) );
-		echo '<tr><th scope="row">' . esc_html__( 'Drafts', 'axle-review' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Drafts in the launch', 'axle-review' ) . '</legend>';
+		echo '<tr><th scope="row">' . esc_html__( 'Drafts', 'axle-review' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Drafts in the launch', 'axle-review' ) . '</legend><div class="axle-rv-drafts">';
 		foreach ( $candidates as $post ) {
-			printf( '<label><input type="checkbox" name="posts[]" value="%1$d"> %2$s</label><br>', (int) $post->ID, esc_html( get_the_title( $post ) ) );
+			printf( '<label><input type="checkbox" name="posts[]" value="%1$d"> %2$s</label>', (int) $post->ID, esc_html( get_the_title( $post ) ) );
 		}
-		echo '</fieldset></td></tr>';
+		/* translators: %d: how many drafts the list holds at most. */
+		$note = sprintf( __( 'The %d drafts edited most recently that you can share.', 'axle-review' ), self::candidate_limit() );
+		echo '</div><p class="description">' . esc_html( $note ) . '</p></fieldset></td></tr>';
 		echo '<tr><th scope="row"><label for="axle-rv-launch-expires">' . esc_html__( 'Expires after', 'axle-review' ) . '</label></th><td><select id="axle-rv-launch-expires" name="expires">';
 		$default = $this->settings->default_expiry();
 		foreach ( Settings::expiry_choices() as $seconds => $label ) {
