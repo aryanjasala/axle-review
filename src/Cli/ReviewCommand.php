@@ -137,12 +137,14 @@ final class ReviewCommand {
 			return;
 		}
 
-		if ( ! $report['approvals'] ) {
-			\WP_CLI::line( 'No approval of this post kept its text.' );
-			return;
+		if ( 'table' === $format ) {
+			if ( ! $report['approvals'] ) {
+				\WP_CLI::line( 'No approval of this post kept its text.' );
+				return;
+			}
+			\WP_CLI::line( 'recorded' === $report['live']['source'] ? 'Compared with the text kept when the post went live.' : 'No live text was kept for this post: compared with the post as it is now.' );
 		}
 
-		\WP_CLI::line( 'recorded' === $report['live']['source'] ? 'Compared with the text kept when the post went live.' : 'No live text was kept for this post: compared with the post as it is now.' );
 		$rows = array();
 		foreach ( $report['approvals'] as $approval ) {
 			if ( $approval['same'] ) {
