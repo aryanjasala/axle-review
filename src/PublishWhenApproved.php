@@ -339,7 +339,8 @@ final class PublishWhenApproved implements Service {
 			__( "\"%1\$s\" was set to go live when approved, but it did not.\n\n%2\$s\n\nIt is still a draft. Fix that and set the time again:\n%3\$s", 'axle-review' ),
 			$title,
 			$reason,
-			(string) get_edit_post_link( $post, 'raw' )
+			// Not get_edit_post_link(): WP-Cron has no user, so it would be empty.
+			admin_url( 'post.php?post=' . (int) $post->ID . '&action=edit' )
 		);
 
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email to the person who armed the post.
