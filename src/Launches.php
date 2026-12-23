@@ -319,9 +319,10 @@ final class Launches implements Service {
 	 *
 	 * @param array  $launch Launch.
 	 * @param string $token  The launch token, to tell whether each post's own link still opens from it. Empty skips that check.
+	 * @param bool   $fresh  Compare each approval with the post as it is now, as the publish gate does. Screens read the mark a save leaves instead, which is much cheaper.
 	 * @return array{approved: bool, total: int, ready: int, posts: array<int, array>, text: string}
 	 */
-	public function state( array $launch, string $token = '' ): array {
+	public function state( array $launch, string $token = '', bool $fresh = false ): array {
 		$posts = array();
 		$ready = 0;
 
@@ -349,7 +350,10 @@ final class Launches implements Service {
 				if ( Approvals::CHANGES_REQUESTED === $decision ) {
 					$item['state'] = 'changes';
 				} elseif ( Approvals::APPROVED === $decision ) {
-					$edited        = $item['live'] ? '' !== $link['outdated_at'] : (bool) $this->approvals->link_state( $link, $post )['outdated'];
+					$edited = '' !== $link['outdated_at'];
+					if ( $fresh && ! $item['live'] ) {
+						$edited = $this->approvals->edited_since( $link, $post );
+					}
 					$item['state'] = $edited ? 'edited' : 'approved';
 				}
 			}
@@ -409,7 +413,7 @@ final class Launches implements Service {
 			if ( ! self::open( $launch ) ) {
 				continue;
 			}
-			$state = $this->state( $launch );
+			$state = $this->state( $launch, '', true );
 			if ( ! $state['approved'] ) {
 				return array(
 					'launch' => $launch,

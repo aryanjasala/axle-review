@@ -284,6 +284,17 @@ final class Approvals implements Service {
 	}
 
 	/**
+	 * Whether the post now differs from what a link's decision was given on.
+	 *
+	 * @param array    $link Link.
+	 * @param \WP_Post $post Post.
+	 * @return bool
+	 */
+	public function edited_since( array $link, \WP_Post $post ): bool {
+		return ! Fingerprint::same( Fingerprint::decode( (string) $link['decision_snapshot'] ), Fingerprint::of( $post ) );
+	}
+
+	/**
 	 * The state of one link's decision against the post as it is now.
 	 *
 	 * @param array      $link    Link.
