@@ -31,9 +31,9 @@ test.describe( 'Round 7: scheduling inside a launch', () => {
 		decide( linkOf( a ), 'approved', 'Leela Rao', '' );
 		decide( linkOf( b ), 'approved', 'Leela Rao', '' );
 
-		wp( 'post', 'update', String( a ), '--post_status=future', '--post_date=2035-01-05 09:00:00' );
+		wp( 'post', 'update', String( a ), '--post_status=future', '--post_date=2035-01-05 09:00:00', '--edit_date=1' );
 		expect( statusOf( a ) ).toBe( 'future' );
-		wp( 'post', 'update', String( b ), '--post_status=future', '--post_date=2035-01-05 09:00:00' );
+		wp( 'post', 'update', String( b ), '--post_status=future', '--post_date=2035-01-05 09:00:00', '--edit_date=1' );
 		expect( statusOf( b ) ).toBe( 'future' );
 	} );
 } );
