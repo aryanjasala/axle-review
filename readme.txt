@@ -1,6 +1,6 @@
 === Axle Review ===
 Contributors: aryanjasala
-Tags: notes, review, draft, preview, feedback
+Tags: preview, draft, feedback, approval, editorial workflow
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,7 +8,7 @@ Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Share drafts through private links. Reviewers without an account leave notes on blocks, approve the draft, and see what changed when they come back.
+Client has no login? Send a private draft link. Their notes on blocks and their approval show up in your editor.
 
 == Description ==
 
@@ -31,13 +31,13 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 **Review a change to a live page:**
 
 * Links stop when a post is published, so the most common job, changing a live page, used to get no review. Choose "Ask for review of a change" on a published post and you get a working copy: a draft that points to the live page.
-* Share the copy with a review link like any draft. Reviewers see it with changes marked from the live page, and the publish gate waits for approvals and open notes.
+* Share the copy with a review link like any draft. Reviewers see it with changes marked from the live page, and with the publish gate on, it waits for approvals and open notes.
 * "Publish the change" puts it live in one click. The page keeps its address, comments and categories, takes the copy's content, custom fields and featured image, and the copy's notes move over. The version that was live is kept, and "Undo that change" brings it back.
 * If someone edited the live page after the copy was made, publishing keeps those edits where the copy did not touch the same part, and asks only where both changed the same block, title or field. You choose which version to keep for each. It works from WP-CLI too.
 
 **Launches and history:**
 
-* One link for drafts that go out together: a launch address opens a page listing every draft and where it stands. Each draft keeps its own notes and approval, and the publish gate holds all of them until the whole launch is approved.
+* One link for drafts that go out together: a launch address opens a page listing every draft and where it stands. Each draft keeps its own notes and approval, and with the publish gate on, it holds all of them until the whole launch is approved.
 * After a post goes live, compare what went live with what was approved, block by block. It works even when revisions are off.
 
 **Reviewing:**
@@ -52,7 +52,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 
 * The editor panel and the posts list show the review state: "2 of 3 approved" or "Changes requested by Priya", with each decision, name and time.
 * Each approval remembers the blocks, title, excerpt and featured image it covered. Edit the post afterwards and the approval says "Edited since approval" and lists the blocks that changed. A note on a block, or on selected text, does not count as an edit.
-* Ask again with one click. The reviewer gets a new link, by email when the link has an address, and sees only what changed since they answered.
+* Ask again with one click. The reviewer gets a new link, by email when the link has an address, and sees only what changed since they answered. If someone who can publish past the gate made a labelled link with no email address, authors cannot ask again on it.
 * Every answer is also a Note on the post, so it shows in Dashboard > Notes.
 
 **For editors:**
@@ -60,7 +60,7 @@ Draft link plugins let them read the draft. Feedback plugins let them comment, i
 * A reviewer's note is a core Note on the block they clicked, with their name. If an editor has the post open, the note shows up on its block within seconds, and saving the older copy does not drop it.
 * **Dashboard > Notes**: every note on the site, and the Review links you shared, in one menu item. Unresolved, On my posts, From reviewers, Resolved, All, Review links, and Mentions me on WordPress 7.1 and later, with the filters next to Bulk actions as on Comments. Reply, resolve and reopen from the list, or open the note in the editor.
 * A **Notes** column on the posts list with the open notes per post.
-* **Publish gate** (off by default): a post with open notes cannot be published or scheduled until they are resolved. You can also ask for a number of approvals, name the teams (Legal, Client) that must each approve, and choose whether an approval of an older version still counts. Editors can publish anyway with a reason, which is added as a reply to each open note, or as a note on the post when only approvals are missing.
+* **Publish gate** (off by default): a post with open notes cannot be published or scheduled until they are resolved. You can also ask for a number of approvals, name the teams (Legal, Client) that must each approve, and choose whether an approval of an older version still counts. Approvals are counted per person, so two links for one reviewer count once. Any link counts towards the number, but only a link made by someone who can publish past the gate (editors and administrators by default) speaks for a team. The team list can be set for the site, per post type and per post. Editors can publish anyway with a reason, which is added as a reply to each open note, or as a note on the post when only approvals are missing.
 * **Alerts**: each user picks instant email, an hourly or daily digest, or nothing, for reviewer notes on their posts and replies to notes they started. Digests list mentions too. A Slack webhook can get a message for each reviewer note and each publish past the gate.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
@@ -89,13 +89,25 @@ Every default, limit and message has a filter, and every event fires an action. 
 
 == External services ==
 
-The plugin sends nothing anywhere, with one exception: a Slack incoming webhook URL, if you enter one under Settings > Writing > Review. For each new reviewer note, Slack gets the reviewer's name, the post title, the start of the note and the editor link. Each time someone publishes with open notes, it gets who, the post title and their reason. Nothing is sent when the field is empty. Slack's [terms](https://slack.com/terms-of-service) and [privacy policy](https://slack.com/trust/privacy/privacy-policy) apply.
+The plugin sends nothing anywhere, with one exception: a Slack incoming webhook URL, if you enter one under Settings > Writing > Review. For each new reviewer note, Slack gets the reviewer's name, the post title, the start of the note and the editor link. Each time someone publishes past the gate, it gets who, the post title and their reason. Nothing is sent when the field is empty. Slack's [terms](https://slack.com/terms-of-service) and [privacy policy](https://slack.com/trust/privacy/privacy-policy) apply.
 
 == Frequently Asked Questions ==
 
-= Do reviewers need an account? =
+= Can someone view a draft without logging in? =
 
-No. They never become users, and the link never logs them in. It lets them read that one draft and leave notes on it, nothing else.
+Yes, for drafts. Create a review link in the editor and send it. The reviewer needs no account and can read that one draft and leave notes on it. They never become a user, and the link never logs them in. Links expire after one hour to 30 days, and can have a password, a view limit or an email code. Without a password or email code, anyone who has the link can open it.
+
+= Can reviewers comment on a draft? =
+
+Yes. They click a block and write a note, which becomes a normal WordPress Note on that block. On WordPress 6.9 and 7.0, where a block holds one note thread, a second note goes on another block. These are editorial notes, not public comments. It needs WordPress 6.9 or later.
+
+= Will the link stop working before the post is published? =
+
+It can. You choose an expiry of up to 30 days, and the link also ends when the post is published, made private or trashed. Make a new link if a review runs longer. Once a reviewer has answered, Ask again makes them a fresh one, and emails it when the link has an address.
+
+= Can I preview a scheduled post with someone outside the team? =
+
+Yes. A scheduled post can still be shared, because the link only stops when the post is published, made private or trashed. The reviewer needs no account.
 
 = Is a draft safe from page caches? =
 
@@ -119,7 +131,7 @@ It stays, and it says "Edited since approval" with the blocks that changed, in t
 
 = Why does Ask again change the link? =
 
-Only a hash of the link is stored, so the address cannot be sent again. Ask again gives the link a new address, emails it when the link has an email address, and shows it to you once. The old address stops working.
+Only a hash of the link is stored, so the address cannot be sent again. Ask again gives the link a new address, emails it when the link has an email address, and shows it to you once. The old address stops working. Authors are refused on a labelled link with no email address that was made by someone who can publish past the gate, because the new address would let them answer for that team.
 
 = Where does the earlier text of a changed block come from? =
 
@@ -133,9 +145,9 @@ When they are scheduled, yes. They are not checked again when WordPress publishe
 
 The link works with any post type that has Notes support. Notes on blocks need content made of blocks; on a page built with Elementor or Bricks the reviewer can read the page, and the review bar says notes are not available.
 
-= What happens to my live page while a change is in review? =
+= Can I edit a published page without the changes going live? =
 
-Nothing. The working copy is a separate draft. The live page keeps its address, comments and categories, and stays exactly as it is until you choose "Publish the change". Then it takes the copy's content, custom fields and featured image, and the copy's notes move to it. The copy is deleted.
+Yes. Choose "Ask for review of a change" to get a working copy, a separate draft. The live page keeps its address, comments and categories, and stays as it is until you click "Publish the change". Then it takes the copy's content, custom fields and featured image, the copy's notes move to it, and the copy is deleted. "Undo that change" puts the old version back.
 
 = Can I take a published change back? =
 

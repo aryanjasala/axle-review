@@ -16,7 +16,7 @@
   <a href="https://github.com/aryanjasala/axle-review/actions/workflows/plugin-check.yml"><img src="https://github.com/aryanjasala/axle-review/actions/workflows/plugin-check.yml/badge.svg" alt="Plugin Check"></a>
 </p>
 
-<p align="center">Share drafts through private links. Reviewers without an account leave notes on blocks, approve the draft, and see what changed when they come back.</p>
+<p align="center">Client has no login? Send a private draft link. Their notes on blocks and their approval show up in your editor.</p>
 
 <p align="center">
   <img src=".github/media/demo.gif" alt="A reviewer opens a private link, leaves a note on a paragraph, and the editor sees it on that block; then the note is resolved from Dashboard > Notes" width="880">
@@ -35,7 +35,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 
 - **Review links** from the editor's "Share for review" panel, the posts list, WP-CLI or an ability: expiry from an hour to 30 days, view once or a few times, an optional password, and an optional email lock with a one-time code. Only a hash of the link is stored
 - **Activity per link**: when it was opened, the browser family and how many notes came through it. Revoke one link, all of a post's links, or **pause every link** at once after a leak
-- **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, the publish gate waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
+- **Review a change to a live page**: "Ask for review of a change" makes a working copy of a published post. Reviewers see it with "changed since live" marks, with the publish gate on it waits for approval, and "Publish the change" merges it into the live post in one click: same ID, URL, comments and terms, with the copy's content, meta and featured image, its Notes moved over, and the old version kept for Undo
 - **Links die on their own** when the post is published, made private or trashed, and when the person who made them is deleted
 - **Notes on blocks for people without an account**: the reviewer clicks a block (or tabs to it), writes a note, and it is saved as a core Note on that block. Selected text travels as a quote. Works on phones
 - **Safe with an editor open**: the note shows up on its block in the open editor within seconds, and saving the older copy does not drop it
@@ -49,7 +49,7 @@ WordPress 6.9 added Notes: comments on blocks that editors reply to and resolve.
 - **Abilities** so an AI agent can read notes, leave notes on blocks, check publish readiness and read the review state (agents can never approve for a reviewer); **WP-CLI** for everything; **privacy** export and erase; a **Site Health** check that spots page caches serving review pages
 - **Approvals that cover what ships**: an approval also notices a changed slug, scheduled date, terms, SEO title and description, page template and registered custom fields, not only the blocks
 - **Keep live edits when a reviewed change goes live**: publishing merges block by block against what the page was when the copy was made, keeps a typo fixed on the live page meanwhile, and asks only where both sides changed the same part
-- **One link for a whole launch**: one address lists every draft of a launch, each with its own notes and approval, and the publish gate holds all of them until the whole launch is approved
+- **One link for a whole launch**: one address lists every draft of a launch, each with its own notes and approval, and with the publish gate on, it holds all of them until the whole launch is approved
 - **What went live next to what was approved**: after publishing, compare each approval with the text that went live, block by block, even when revisions are off
 
 ## Install
@@ -168,7 +168,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | | Plugin | What it does |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-page-template-usage/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Page Template Usage](https://github.com/aryanjasala/axle-page-template-usage) | See which template every page uses, and fix the pages on a missing template |
-| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people, calling live APIs or getting indexed |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-staging-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Staging Guard](https://github.com/aryanjasala/axle-staging-guard) | Stops staging copies from emailing real people or getting indexed, and can block live API calls |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-category-tag-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Category & Tag Trash](https://github.com/aryanjasala/axle-category-tag-trash) | A trash for categories, tags and custom terms, with undo and full restore |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-read-only-mode/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Read-Only Mode](https://github.com/aryanjasala/axle-read-only-mode) | Read-only mode for WordPress during migrations and deploys |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-block-restore/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Block Restore](https://github.com/aryanjasala/axle-block-restore) | Restore a single block from an old revision, not the whole post |
