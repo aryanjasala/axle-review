@@ -391,12 +391,11 @@ final class Notes {
 		if ( null !== $path ) {
 			$changed = Anchor::add_note_id( $blocks, $path, $id, Anchor::shape() );
 			if ( null !== $changed ) {
-				wp_update_post(
-					wp_slash(
-						array(
-							'ID'           => $post_id,
-							'post_content' => serialize_blocks( $changed ),
-						)
+				// Only the note ID is new. The rest is stored text, which the author's own HTML rights must not strip.
+				Changes::write_stored(
+					array(
+						'ID'           => $post_id,
+						'post_content' => serialize_blocks( $changed ),
 					)
 				);
 			}
