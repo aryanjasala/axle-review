@@ -21,8 +21,11 @@ test.describe( 'Round 8: launches table', () => {
 
 		await page.goto( '/wp-admin/index.php?page=axle-review-notes&view=links' );
 		const section = page.locator( '#axle-rv-launches' );
-		await expect( section.getByRole( 'cell', { name: 'Launch 1', exact: true } ) ).toHaveCount( 0 );
+		// The first column is a cell on older WordPress and a row header from 7.2.
+		const launch = ( n ) => section.locator( 'tbody .column-name' ).filter( { hasText: new RegExp( `^\\s*Launch ${ n }(?!\\d)` ) } );
+		await expect( launch( 21 ) ).toBeVisible();
+		await expect( launch( 1 ) ).toHaveCount( 0 );
 		await section.locator( 'a.next' ).click();
-		await expect( section.getByRole( 'cell', { name: 'Launch 1', exact: true } ) ).toBeVisible();
+		await expect( launch( 1 ) ).toBeVisible();
 	} );
 } );
