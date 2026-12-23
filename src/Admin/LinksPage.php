@@ -612,7 +612,16 @@ final class LinksPage implements Service {
 		wp_nonce_field( 'axle_review_create_' . $post_id );
 		echo '<table class="form-table" role="presentation"><tbody>';
 
-		printf( '<tr><th scope="row"><label for="axle-rv-label">%1$s</label></th><td><input type="text" id="axle-rv-label" name="label" class="regular-text" placeholder="%2$s"></td></tr>', esc_html__( 'Label', 'axle-review' ), esc_attr__( 'For example: Legal review', 'axle-review' ) );
+		$teams = '';
+		foreach ( Approvals::required_teams( get_post( $post_id ) ) as $team ) {
+			$teams .= '<option value="' . esc_attr( $team ) . '"></option>';
+		}
+		printf(
+			'<tr><th scope="row"><label for="axle-rv-label">%1$s</label></th><td><input type="text" id="axle-rv-label" name="label" class="regular-text" placeholder="%2$s" list="axle-rv-team-names"><datalist id="axle-rv-team-names">%3$s</datalist></td></tr>',
+			esc_html__( 'Label', 'axle-review' ),
+			esc_attr__( 'For example: Legal review', 'axle-review' ),
+			wp_kses( $teams, array( 'option' => array( 'value' => true ) ) )
+		);
 
 		echo '<tr><th scope="row"><label for="axle-rv-expires">' . esc_html__( 'Expires after', 'axle-review' ) . '</label></th><td><select id="axle-rv-expires" name="expires">';
 		foreach ( Settings::expiry_choices() as $seconds => $label ) {

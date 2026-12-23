@@ -173,6 +173,14 @@ final class SettingsSection implements Service {
 		);
 		printf( '<label><input type="checkbox" name="%1$s[gate_fresh_only]" value="1"%2$s> %3$s</label>', esc_attr( $name ), checked( $settings['gate_fresh_only'], true, false ), esc_html__( 'Approvals of an older version of the post do not count', 'axle-review' ) );
 
+		echo '<p><label for="axle-rv-gate-teams">' . esc_html__( 'Teams that must each approve', 'axle-review' ) . '</label><br>';
+		printf(
+			'<textarea id="axle-rv-gate-teams" name="%1$s[gate_teams]" rows="4" cols="30" class="large-text code" aria-describedby="axle-rv-gate-teams-help">%2$s</textarea>',
+			esc_attr( $name ),
+			esc_textarea( implode( "\n", (array) $settings['gate_teams'] ) )
+		);
+		echo '<span class="description" id="axle-rv-gate-teams-help">' . esc_html__( 'One team per line, up to 10, such as Legal or Client. Give a review link the same name as its label, and the gate waits for one approval from every team. Leave it empty to ask for none.', 'axle-review' ) . '</span></p>';
+
 		echo '<p class="description">' . esc_html__( 'Post types (none checked means all):', 'axle-review' ) . '</p>';
 		foreach ( Settings::post_types() as $type ) {
 			$object = get_post_type_object( $type );
