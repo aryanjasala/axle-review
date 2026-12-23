@@ -79,6 +79,7 @@ abstract class ReviewTestCase extends TestCase {
 		Functions\when( 'wp_unslash' )->returnArg();
 		Functions\when( 'get_bloginfo' )->alias( static fn( $show = '' ) => 'version' === $show ? '7.1.3' : 'Test site' );
 		Functions\when( 'get_current_user_id' )->justReturn( 1 );
+		Functions\when( 'user_can' )->justReturn( true );
 		Functions\when( 'home_url' )->alias( static fn( $path = '' ) => 'https://example.com' . $path );
 		Functions\when( 'add_query_arg' )->alias(
 			static function ( $key, $value = null, $url = '' ) {
