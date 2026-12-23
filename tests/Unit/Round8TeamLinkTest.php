@@ -82,4 +82,32 @@ final class Round8TeamLinkTest extends ReviewTestCase {
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'axle_review_team_link', $result->get_error_code() );
 	}
+
+	public function test_an_approval_through_an_authors_link_still_counts_towards_the_number(): void {
+		Functions\when( 'get_option' )->justReturn( array( 'gate_min_approvals' => 1 ) );
+		$post                = new \WP_Post( array( 'ID' => 42 ) );
+		$this->wpdb->lists[] = array(
+			$this->link_row(
+				array(
+					'created_by'        => '2',
+					'decision'          => 'approved',
+					'decision_snapshot' => wp_json_encode( Fingerprint::of( $post ) ),
+				)
+			),
+		);
+
+		$count = $this->approvals()->gate_count( $post );
+
+		$this->assertSame( array( 1, true ), array( $count['counted'], $count['met'] ) );
+	}
+
+	public function test_an_author_cannot_ask_again_on_an_editors_team_link(): void {
+		$this->wpdb->rows[] = $this->link_row( array( 'decision' => 'changes_requested' ) );
+
+		$result = $this->approvals()->ask_again( 7, 2 );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'axle_review_reask_not_yours', $result->get_error_code() );
+		$this->assertSame( array(), $this->wpdb->updated );
+	}
 }
