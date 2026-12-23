@@ -126,7 +126,9 @@ final class LaunchView implements Service {
 		$html .= '<ul class="axle-launch">';
 		foreach ( $state['posts'] as $item ) {
 			$label = $item['live'] ? __( 'Already live', 'axle-review' ) : ( $labels[ $item['state'] ] ?? '' );
-			$html .= '<li><strong>' . esc_html( '' === $item['title'] ? __( '(no title)', 'axle-review' ) : $item['title'] ) . '</strong><br>' . esc_html( $label );
+			$title = '' === $item['title'] ? __( '(no title)', 'axle-review' ) : $item['title'];
+			$title = empty( $item['hidden'] ) ? $title : __( 'Draft no longer shared', 'axle-review' );
+			$html .= '<li><strong>' . esc_html( $title ) . '</strong><br>' . esc_html( $label );
 			if ( ! $item['live'] && 'gone' !== $item['state'] && $item['open'] ) {
 				$html .= ' <a class="button" href="' . esc_url( Links::url( Launches::member_token( $token, (int) $item['post'] ) ) ) . '">' . esc_html__( 'Open', 'axle-review' ) . '</a>';
 			}
