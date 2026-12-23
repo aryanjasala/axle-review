@@ -127,7 +127,7 @@ A **launch** is a named set of drafts that go out together. **Dashboard > Notes 
 
 The launch address is the only secret. Each post's own token is derived from it with an HMAC, so nothing is stored in the clear, and only the hash of the launch address is kept. Like a plain review link, the launch address has no password or email code of its own: share it with people you would share the drafts with.
 
-The launch counts as approved only when every post in it is approved and not edited since. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
+The launch counts as approved only when every post in it is approved and not edited since. The launch page shows no title for a draft whose link no longer works, or for a post made private or trashed. While it is not, the publish gate holds back each of its posts with `axle_review_launch_waiting` (HTTP 409), even a post that has its own approvals (`axle_review_launch_holds` turns that off). The gate must be on for the posts, as for any gate rule. A post that goes live keeps its place in the launch and shows as "Already live"; the rest stay open. Revoking a launch revokes the link of each post. A launch holds 2 to 50 posts (`axle_review_launch_max_posts`), and the person who makes it needs the share capability on every post.
 
 ## Publish when approved
 
@@ -186,13 +186,13 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_fingerprint_fields` | `( string[] $keys, WP_Post $post )`. Custom fields an approval covers, besides the page template, the Yoast and Rank Math SEO fields and fields registered with `show_in_rest` |
 | `axle_review_fingerprint_taxonomies` | `( string[] $names, WP_Post $post )`. Taxonomies whose terms an approval covers. Default the public ones |
 | `axle_review_change_merge_live_edits` | `( bool $merge, WP_Post $copy, WP_Post $original )`. Whether publishing a change keeps edits made to the live page meanwhile. False asks to replace or cancel. Default true |
+| `axle_review_launch_draft_limit` | `( int $limit )`. How many of the most recently edited drafts the Make a launch form lists. Default 100, between 10 and 500 |
+| `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
+| `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
 | `axle_review_publish_when_capability` | `( string $capability )`. Meta capability, checked against the post, to arm it and for it to publish. Default `publish_post` |
 | `axle_review_publish_when_horizon` | `( int $seconds )`. How far ahead a post can be armed. Default 30 days, between 1 hour and 1 year |
 | `axle_review_publish_cancelled_subject` | `( string $subject, WP_Post $post, string $reason )`. The subject of the email sent when an armed post did not publish |
 | `axle_review_publish_cancelled_message` | `( string $message, WP_Post $post, string $reason )`. The body of that email |
-| `axle_review_launch_draft_limit` | `( int $limit )`. How many of the most recently edited drafts the Make a launch form lists. Default 100, between 10 and 500 |
-| `axle_review_merge_max_cells` | `( int $cells )`. The largest block table the merge builds: blocks in the copy's starting text times the longer of the two other lists. Past it, publishing replaces the live page. Default 1000000, between 10000 and 4000000 |
-| `axle_review_conflict_value_length` | `( int $length )`. How many characters of a custom field's value the live-edits dialog shows next to a conflict. Default 120, between 20 and 1000 |
 | `axle_review_change_merge_plan` | `( array $plan, WP_Post $copy, WP_Post $original )`. What publishing will keep and which parts clash: `kept`, `conflicts`, `open`, `keep`, `parts` |
 | `axle_review_snapshot_text_limit` | `( int $limit )`. Characters of each block kept in a went-live snapshot. Default 400 |
 | `axle_review_snapshot_max_blocks` | `( int $max )`. Blocks kept in a snapshot. Default 400 |
