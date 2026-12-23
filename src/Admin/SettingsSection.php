@@ -181,6 +181,20 @@ final class SettingsSection implements Service {
 		);
 		echo '<span class="description" id="axle-rv-gate-teams-help">' . esc_html__( 'One team per line, up to 10, such as Legal or Client. Give a review link the same name as its label, and the gate waits for one approval from every team. Leave it empty to ask for none.', 'axle-review' ) . '</span></p>';
 
+		foreach ( Settings::post_types() as $type ) {
+			$object = get_post_type_object( $type );
+			$id     = 'axle-rv-teams-' . $type;
+			printf(
+				'<p><label for="%1$s">%2$s</label><br><textarea id="%1$s" name="%3$s[gate_type_teams][%4$s]" rows="2" cols="30" class="large-text code">%5$s</textarea></p>',
+				esc_attr( $id ),
+				/* translators: %s: post type name, such as "Pages". */
+				esc_html( sprintf( __( 'Teams for %s, instead of the list above (optional)', 'axle-review' ), $object ? (string) $object->labels->name : $type ) ),
+				esc_attr( $name ),
+				esc_attr( $type ),
+				esc_textarea( implode( "\n", (array) ( $settings['gate_type_teams'][ $type ] ?? array() ) ) )
+			);
+		}
+
 		echo '<p class="description">' . esc_html__( 'Post types (none checked means all):', 'axle-review' ) . '</p>';
 		foreach ( Settings::post_types() as $type ) {
 			$object = get_post_type_object( $type );
