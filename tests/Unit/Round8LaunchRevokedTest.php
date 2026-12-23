@@ -35,6 +35,7 @@ final class Round8LaunchRevokedTest extends ReviewTestCase {
 		Functions\when( 'get_post' )->alias( fn() => $this->member );
 		Functions\when( 'get_the_title' )->alias( static fn( $post ) => (string) $post->post_title );
 		Functions\when( 'get_post_meta' )->justReturn( '' );
+		Functions\when( 'parse_blocks' )->justReturn( array() );
 	}
 
 	/**
