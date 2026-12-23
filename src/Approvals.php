@@ -477,7 +477,7 @@ final class Approvals implements Service {
 			if ( ! $fresh ) {
 				++$outdated;
 			}
-			if ( $fresh || ! $fresh_only ) {
+			if ( ( $fresh || ! $fresh_only ) && self::can_sign_for_teams( (int) $link['created_by'] ) ) {
 				$covered[ self::team_key( (string) $link['label'] ) ] = true;
 				$counting[] = $link;
 			}
@@ -552,7 +552,8 @@ final class Approvals implements Service {
 	 * The teams that must each approve before the gate lets a post out.
 	 *
 	 * A link belongs to a team when its label is the team's name, ignoring case
-	 * and spaces at the ends. One fresh approval from any link of a team covers it.
+	 * and spaces at the ends, and whoever made it may publish past the gate. One
+	 * fresh approval from any link of a team covers it.
 	 *
 	 * @param \WP_Post|null $post Post the list is for.
 	 * @return string[]
@@ -568,6 +569,18 @@ final class Approvals implements Service {
 		 * @param \WP_Post|null $post  The post, when there is one.
 		 */
 		return Settings::clean_teams( apply_filters( 'axle_review_gate_required_teams', $teams, $post ) );
+	}
+
+	/**
+	 * Whether links a user makes can speak for a team. A team's approval is as
+	 * strong as the gate, so it takes the capability to publish past it. User 0
+	 * is WP-CLI or code with no user set.
+	 *
+	 * @param int $user_id Who makes, or made, the link.
+	 * @return bool
+	 */
+	public static function can_sign_for_teams( int $user_id ): bool {
+		return 0 === $user_id || user_can( $user_id, Settings::gate_override_capability() );
 	}
 
 	/**

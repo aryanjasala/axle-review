@@ -612,8 +612,9 @@ final class LinksPage implements Service {
 		wp_nonce_field( 'axle_review_create_' . $post_id );
 		echo '<table class="form-table" role="presentation"><tbody>';
 
-		$teams = '';
-		foreach ( Approvals::required_teams( get_post( $post_id ) ) as $team ) {
+		$teams   = '';
+		$offered = Approvals::can_sign_for_teams( get_current_user_id() ) ? Approvals::required_teams( get_post( $post_id ) ) : array();
+		foreach ( $offered as $team ) {
 			$teams .= '<option value="' . esc_attr( $team ) . '"></option>';
 		}
 		printf(
