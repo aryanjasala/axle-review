@@ -250,12 +250,12 @@ final class PublishWhenApproved implements Service {
 		$previous     = get_current_user_id();
 		$this->firing = true;
 		wp_set_current_user( $armed['by'] );
-		$result = wp_update_post(
+		// Only the status changes. Without this, someone who may not write unfiltered HTML would strip an embed from the approved text.
+		$result = Changes::write_stored(
 			array(
 				'ID'          => $post_id,
 				'post_status' => 'publish',
-			),
-			true
+			)
 		);
 		wp_set_current_user( $previous );
 		$this->firing = false;
@@ -339,7 +339,8 @@ final class PublishWhenApproved implements Service {
 			__( "\"%1\$s\" was set to go live when approved, but it did not.\n\n%2\$s\n\nIt is still a draft. Fix that and set the time again:\n%3\$s", 'axle-review' ),
 			$title,
 			$reason,
-			(string) get_edit_post_link( $post, 'raw' )
+			// Not get_edit_post_link(): WP-Cron has no user, so it would be empty.
+			admin_url( 'post.php?post=' . (int) $post->ID . '&action=edit' )
 		);
 
 		// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.wp_mail_wp_mail -- One email to the person who armed the post.
