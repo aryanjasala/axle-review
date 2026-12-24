@@ -188,6 +188,77 @@ final class GateTest extends ReviewTestCase {
 		$this->assertStringContainsString( '0 of 2 approvals', $error->get_error_message() );
 	}
 
+	/**
+	 * A new post, as REST prepares it: no ID.
+	 *
+	 * @param string $status Status it is sent with.
+	 * @return object
+	 */
+	private function sent( string $status ) {
+		return (object) array( 'post_type' => 'post', 'post_status' => $status, 'post_title' => 'New', 'post_content' => 'Text' );
+	}
+
+	public function test_a_new_post_sent_as_published_over_rest_needs_its_approvals(): void {
+		$this->wants_approvals();
+		Actions\expectDone( 'axle_review_gate_approvals_blocked' )->twice();
+
+		foreach ( array( 'publish', 'future' ) as $status ) {
+			$error = $this->gate()->rest_check( $this->sent( $status ), null );
+			$this->assertInstanceOf( \WP_Error::class, $error );
+			$this->assertSame( Gate::ERROR_APPROVALS, $error->get_error_code() );
+			$this->assertSame( 409, $error->get_error_data()['status'] );
+			$this->assertStringContainsString( 'Save it as a draft first', $error->get_error_message() );
+		}
+
+		$draft = $this->sent( 'draft' );
+		$this->assertSame( $draft, $this->gate()->rest_check( $draft, null ) );
+	}
+
+	public function test_a_new_post_needs_the_approval_of_every_team(): void {
+		$this->options['axle_review_settings'] = array( 'gate_enabled' => true, 'gate_teams' => array( 'Legal' ) );
+		$error = $this->gate()->rest_check( $this->sent( 'publish' ), null );
+		$this->assertInstanceOf( \WP_Error::class, $error );
+		$this->assertStringContainsString( 'Legal', $error->get_error_message() );
+	}
+
+	public function test_a_new_post_passes_when_no_approvals_are_needed_or_the_gate_is_off(): void {
+		// Open notes on other posts must not count for a post without an ID.
+		$sent = $this->sent( 'publish' );
+		$this->assertSame( $sent, $this->gate()->rest_check( $sent, null ) );
+
+		$this->wants_approvals();
+		$this->options['axle_review_settings']['gate_enabled'] = false;
+		$this->assertSame( $sent, $this->gate()->rest_check( $sent, null ) );
+	}
+
+	public function test_the_new_post_check_can_be_turned_off(): void {
+		$this->wants_approvals();
+		Filters\expectApplied( 'axle_review_gate_new_posts' )->once()->with( true, Mockery::type( \WP_Post::class ), 'rest' )->andReturn( false );
+		$sent = $this->sent( 'publish' );
+		$this->assertSame( $sent, $this->gate()->rest_check( $sent, null ) );
+	}
+
+	public function test_new_posts_from_code_pass_unless_the_filter_says_so(): void {
+		$this->wants_approvals();
+		$data = (array) $this->sent( 'publish' );
+		$this->assertSame( 'publish', $this->gate()->hold_status( $data, array( 'ID' => 0 ) )['post_status'] );
+
+		Filters\expectApplied( 'axle_review_gate_new_posts' )->once()->with( false, Mockery::type( \WP_Post::class ), 'code' )->andReturn( true );
+		$this->assertSame( 'draft', $this->gate()->hold_status( $data, array() )['post_status'] );
+	}
+
+	/**
+	 * XMLRPC_REQUEST is a constant, so this runs on its own.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_a_new_post_from_an_xmlrpc_app_is_saved_as_a_draft(): void {
+		define( 'XMLRPC_REQUEST', true );
+		$this->wants_approvals();
+		$this->assertSame( 'draft', $this->gate()->hold_status( (array) $this->sent( 'publish' ), array() )['post_status'] );
+	}
+
 	public function test_enough_fresh_approvals_let_the_post_through(): void {
 		$this->wants_approvals( 1 );
 		$snapshot            = \AryanX\Axle\Review\Fingerprint::encode( \AryanX\Axle\Review\Fingerprint::of( $this->draft() ) );
