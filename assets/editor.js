@@ -1106,6 +1106,39 @@
 
 	/* Pre-publish: open notes */
 
+	function gateWords( notes, approvals ) {
+		if ( notes && approvals ) {
+			return {
+				title: __( 'Open notes and approvals', 'axle-review' ),
+				chosen: __( 'You chose to publish with open notes and without enough approvals.', 'axle-review' ),
+				reason: __( 'Reason to publish with open notes and without enough approvals', 'axle-review' ),
+				publish: __( 'Publish anyway', 'axle-review' ),
+			};
+		}
+		if ( notes ) {
+			return {
+				title: __( 'Open notes', 'axle-review' ),
+				chosen: __( 'You chose to publish with open notes.', 'axle-review' ),
+				reason: __( 'Reason to publish with open notes', 'axle-review' ),
+				publish: __( 'Publish with open notes', 'axle-review' ),
+			};
+		}
+		if ( approvals ) {
+			return {
+				title: __( 'Approvals', 'axle-review' ),
+				chosen: __( 'You chose to publish without enough approvals.', 'axle-review' ),
+				reason: __( 'Reason to publish without enough approvals', 'axle-review' ),
+				publish: __( 'Publish without enough approvals', 'axle-review' ),
+			};
+		}
+		return {
+			title: __( 'Launch', 'axle-review' ),
+			chosen: __( 'You chose to publish before the whole launch is approved.', 'axle-review' ),
+			reason: __( 'Reason to publish before the whole launch is approved', 'axle-review' ),
+			publish: __( 'Publish before the launch', 'axle-review' ),
+		};
+	}
+
 	function GatePanel() {
 		const postId = useSelect( ( store ) => store( 'core/editor' ).getCurrentPostId(), [] );
 		const [ data, setData ] = useState( null );
@@ -1126,6 +1159,9 @@
 			return null;
 		}
 
+		// Notes and approvals can both be missing, or neither when only a launch holds the post back.
+		const words = gateWords( data.notes.length > 0, !! data.approvals );
+
 		const override = () => {
 			setBusy( true );
 			apiFetch( { path: '/axle-review/v1/gate/override', method: 'POST', data: { post: postId, reason } } )
@@ -1142,12 +1178,12 @@
 
 		let summary = data.message;
 		if ( data.override ) {
-			summary = data.notes.length ? __( 'You chose to publish with open notes.', 'axle-review' ) : __( 'You chose to publish without enough approvals.', 'axle-review' );
+			summary = words.chosen;
 		}
 
 		return el(
 			PluginPrePublishPanel,
-			{ title: data.notes.length ? __( 'Open notes', 'axle-review' ) : __( 'Approvals', 'axle-review' ), initialOpen: true, className: 'axle-rv-gate-panel' },
+			{ title: words.title, initialOpen: true, className: 'axle-rv-gate-panel' },
 			el( Notice, { status: data.override ? 'info' : 'warning', isDismissible: false }, summary ),
 			el(
 				'ul',
@@ -1169,8 +1205,8 @@
 				el(
 					'div',
 					{ className: 'axle-rv-override' },
-					el( TextareaControl, { label: data.notes.length ? __( 'Reason to publish with open notes', 'axle-review' ) : __( 'Reason to publish without enough approvals', 'axle-review' ), value: reason, onChange: setReason, __nextHasNoMarginBottom: true } ),
-					el( Button, { variant: 'secondary', isDestructive: true, onClick: override, disabled: busy || ! reason.trim(), isBusy: busy }, data.notes.length ? __( 'Publish with open notes', 'axle-review' ) : __( 'Publish without enough approvals', 'axle-review' ) )
+					el( TextareaControl, { label: words.reason, value: reason, onChange: setReason, __nextHasNoMarginBottom: true } ),
+					el( Button, { variant: 'secondary', isDestructive: true, onClick: override, disabled: busy || ! reason.trim(), isBusy: busy }, words.publish )
 				),
 			message && el( 'p', { role: 'status' }, message )
 		);
