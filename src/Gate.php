@@ -15,6 +15,10 @@ defined( 'ABSPATH' ) || exit;
  * axle_review_unresolved_notes; other saves (classic editor, code) keep their
  * old status and the user sees a notice.
  *
+ * A post sent as published in its very first save, by an app or over REST, has
+ * no notes yet but no approvals either. It is held back when approvals are
+ * needed.
+ *
  * Someone with the override capability can publish anyway after giving a
  * reason, which is stored as a reply on every open note. Scheduled posts are
  * checked when they are scheduled, not again when cron publishes them.
@@ -311,8 +315,14 @@ final class Gate implements Service {
 	 */
 	public function rest_check( $prepared, $request ) {
 		unset( $request );
-		if ( is_wp_error( $prepared ) || empty( $prepared->ID ) || empty( $prepared->post_status ) ) {
+		if ( is_wp_error( $prepared ) || empty( $prepared->post_status ) ) {
 			return $prepared;
+		}
+
+		if ( empty( $prepared->ID ) ) {
+			$error = $this->check_new( get_object_vars( $prepared ), 'rest' );
+
+			return $error ? $error : $prepared;
 		}
 
 		$post = get_post( (int) $prepared->ID );
@@ -414,6 +424,60 @@ final class Gate implements Service {
 	}
 
 	/**
+	 * The check for a post that is published in its first save, so it was never a
+	 * draft anyone could review. Only approvals can be missing: a new post has no
+	 * notes and is in no launch.
+	 *
+	 * @param array  $incoming The fields of the save, unslashed.
+	 * @param string $source   Where the save comes from: rest, xmlrpc or code.
+	 * @return \WP_Error|null An error when held back.
+	 */
+	public function check_new( array $incoming, string $source ): ?\WP_Error {
+		$to = (string) ( $incoming['post_status'] ?? '' );
+		if ( ! self::publishes( 'new', $to ) ) {
+			return null;
+		}
+
+		$post = new \WP_Post(
+			(object) array(
+				'ID'          => 0,
+				'post_type'   => (string) ( $incoming['post_type'] ?? 'post' ),
+				'post_status' => 'draft',
+				'post_author' => (int) ( $incoming['post_author'] ?? 0 ),
+			)
+		);
+		$post = self::candidate( $post, $incoming );
+
+		/**
+		 * Filters whether the gate checks a post that is published in its first save.
+		 *
+		 * @param bool     $check  Default true for apps and services (REST and XML-RPC), false for code such as importers, WP-CLI, cron and other plugins.
+		 * @param \WP_Post $post   The post as it would be saved. Its ID is 0.
+		 * @param string   $source rest, xmlrpc or code.
+		 */
+		if ( ! apply_filters( 'axle_review_gate_new_posts', 'code' !== $source, $post, $source ) || ! $this->enabled_for( $post ) ) {
+			return null;
+		}
+
+		$approvals = $this->approvals_missing( $post );
+		if ( ! $approvals ) {
+			return null;
+		}
+
+		/** This action is documented in src/Gate.php */
+		do_action( 'axle_review_gate_approvals_blocked', $post, $approvals, $to );
+
+		return new \WP_Error(
+			self::ERROR_APPROVALS,
+			self::approvals_message( $approvals, $post ) . ' ' . __( 'Save it as a draft first, then ask for approval.', 'axle-review' ),
+			array(
+				'status'    => 409,
+				'approvals' => $approvals,
+			)
+		);
+	}
+
+	/**
 	 * The post as it would be after a save: stored values, with the fields the save sets.
 	 *
 	 * @param \WP_Post $post     Post as stored.
@@ -447,6 +511,11 @@ final class Gate implements Service {
 		$post_id = (int) ( $postarr['ID'] ?? 0 );
 		$post    = $post_id ? get_post( $post_id ) : null;
 		if ( ! $post ) {
+			$source = defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ? 'xmlrpc' : 'code';
+			if ( ! $post_id && $this->check_new( wp_unslash( $data ), $source ) ) {
+				$data['post_status'] = 'draft';
+			}
+
 			return $data;
 		}
 

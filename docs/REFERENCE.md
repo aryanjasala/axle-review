@@ -161,6 +161,7 @@ Off by default; Settings > Writing > Review. When on, a post with open top-level
 
 - block editor and REST: `rest_pre_insert_{post_type}` returns the error `axle_review_unresolved_notes`, HTTP 409, with the note IDs in `data.notes`
 - classic editor and code: `wp_insert_post_data` keeps the old status and the user sees a notice
+- a new post sent as published in its first save, when approvals are needed: REST returns `axle_review_approvals_missing`, HTTP 409, and a post from an XML-RPC app is saved as a draft. Posts created by code (importers, WP-CLI, cron, other plugins) are not held back; `axle_review_gate_new_posts` changes that
 
 Options: which post types (default: all with Notes support), whether reviewer notes count, whether notes whose block was deleted count. The editor's pre-publish panel lists the open notes with a **Show** button. Users with `edit_others_posts` (`axle_review_gate_override_capability`) can publish anyway after giving a reason; the reason is added as a reply to each open note and the override lasts 10 minutes. Scheduled posts are checked when they are scheduled, not when cron publishes them.
 
@@ -231,6 +232,7 @@ Core keeps sending its own emails (the post author's note email, mention emails)
 | `axle_review_anchor` | `( array\|null $resolved, WP_Comment $note, array $anchor, array $blocks )`. Where a reviewer note goes: `path`, `orphan`. Null leaves it unattached |
 | `axle_review_note_id_shape` | `( string $shape )`. `scalar` or `array` for a block with no notes yet. Default `array` on 7.1+, else `scalar` |
 | `axle_review_gate_enabled` | `( bool $enabled, WP_Post $post )`. Whether the gate applies to a post |
+| `axle_review_gate_new_posts` | `( bool $check, WP_Post $post, string $source )`. Whether the gate checks a post published in its first save. `$source` is `rest`, `xmlrpc` or `code`. Default true for the first two. The post's ID is 0 |
 | `axle_review_gate_counts_note` | `( bool $counts, WP_Comment $note, WP_Post $post )`. Whether one open note holds publishing back |
 | `axle_review_gate_message` | `( string $message, int $count, WP_Post $post )`. The error and notice text |
 | `axle_review_state_text` | `( string $text, array $counts )`. The one-line review state, such as "2 of 3 approved". Empty when nobody was asked |
@@ -306,7 +308,7 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_changes_requested` | `( array $link, WP_Post $post, string $previous )` after a reviewer asked for changes |
 | `axle_review_approval_outdated` | `( array $link, WP_Post $post, array $changes )` once, when a post was edited after an approval |
 | `axle_review_reask_sent` | `( array $link, int $by, bool $emailed )` after a reviewer was asked to look again |
-| `axle_review_gate_approvals_blocked` | `( WP_Post $post, array $approvals, string $to )` when too few approvals held publishing back |
+| `axle_review_gate_approvals_blocked` | `( WP_Post $post, array $approvals, string $to )` when too few approvals held publishing back. The ID is 0 for a new post that REST refused or an app sent as published |
 | `axle_review_gate_overridden` | `( WP_Post $post, int $user_id, string $reason, WP_Comment[] $notes, ?array $approvals )` after someone chose to publish anyway. `$approvals` is the missing approvals, or null |
 | `axle_review_digest_sent` | `( int $user_id, array $items )` after a digest email |
 | `axle_review_slack_failed` | `( array\|WP_Error $response, string $event )` when Slack refused a message |
