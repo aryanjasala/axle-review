@@ -156,7 +156,7 @@ final class GateTest extends ReviewTestCase {
 
 		$this->assertSame( 'axle_review_reason_required', $this->gate()->override( $this->draft(), 1, '  ' )->get_error_code() );
 
-		Actions\expectDone( 'axle_review_gate_overridden' )->once()->with( Mockery::type( \WP_Post::class ), 1, 'Legal signed off by phone.', $this->open );
+		Actions\expectDone( 'axle_review_gate_overridden' )->once()->with( Mockery::type( \WP_Post::class ), 1, 'Legal signed off by phone.', $this->open, null );
 		$this->assertTrue( $this->gate()->override( $this->draft(), 1, 'Legal signed off by phone.' ) );
 		$this->assertTrue( $this->gate()->has_override( 42 ) );
 		$this->assertNull( $this->gate()->check( $this->draft(), 'publish' ) );

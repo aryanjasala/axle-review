@@ -32,7 +32,7 @@ final class Alerts implements Service {
 	public function register(): void {
 		add_action( 'axle_review_guest_note_created', array( $this, 'on_guest_note' ), 10, 2 );
 		add_action( 'wp_insert_comment', array( $this, 'on_reply' ), 20, 2 );
-		add_action( 'axle_review_gate_overridden', array( $this, 'on_override' ), 10, 3 );
+		add_action( 'axle_review_gate_overridden', array( $this, 'on_override' ), 10, 5 );
 		add_action( Schema::DIGEST_HOOKS['hourly'], array( $this, 'send_hourly' ) );
 		add_action( Schema::DIGEST_HOOKS['daily'], array( $this, 'send_daily' ) );
 	}
@@ -485,18 +485,33 @@ final class Alerts implements Service {
 	 * @param mixed  $post    Post.
 	 * @param int    $user_id Who.
 	 * @param string $reason  Reason.
+	 * @param array  $notes     Open notes that held the post back.
+	 * @param mixed  $approvals Missing approvals, or null.
 	 */
-	public function on_override( $post, $user_id, $reason ): void {
+	public function on_override( $post, $user_id, $reason, $notes = array(), $approvals = null ): void {
 		if ( ! $post instanceof \WP_Post ) {
 			return;
+		}
+
+		if ( $notes && $approvals ) {
+			/* translators: 1: user name, 2: post title, 3: reason. */
+			$text = __( '%1$s published "%2$s" with open notes and without enough approvals. Reason: %3$s', 'axle-review' );
+		} elseif ( $notes ) {
+			/* translators: 1: user name, 2: post title, 3: reason. */
+			$text = __( '%1$s published "%2$s" with open notes. Reason: %3$s', 'axle-review' );
+		} elseif ( $approvals ) {
+			/* translators: 1: user name, 2: post title, 3: reason. */
+			$text = __( '%1$s published "%2$s" without enough approvals. Reason: %3$s', 'axle-review' );
+		} else {
+			/* translators: 1: user name, 2: post title, 3: reason. */
+			$text = __( '%1$s published "%2$s" past the publish gate. Reason: %3$s', 'axle-review' );
 		}
 
 		$user = get_userdata( (int) $user_id );
 		$this->slack(
 			'gate_override',
 			sprintf(
-				/* translators: 1: user name, 2: post title, 3: reason. */
-				__( '%1$s published "%2$s" with open notes. Reason: %3$s', 'axle-review' ),
+				$text,
 				$user ? $user->display_name : '',
 				wp_specialchars_decode( get_the_title( $post ), ENT_QUOTES ),
 				(string) $reason

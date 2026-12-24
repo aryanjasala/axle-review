@@ -515,17 +515,23 @@ final class Gate implements Service {
 	 * @return true|\WP_Error
 	 */
 	public function override( \WP_Post $post, int $user_id, string $reason ) {
-		if ( ! user_can( $user_id, Settings::gate_override_capability() ) || ! user_can( $user_id, 'edit_post', (int) $post->ID ) ) {
-			return new \WP_Error( 'axle_review_cannot_override', __( 'You cannot publish past open notes.', 'axle-review' ), array( 'status' => 403 ) );
-		}
+		// What holds the post back is only told to someone who may edit it.
+		$may_edit = user_can( $user_id, 'edit_post', (int) $post->ID );
+		if ( ! $may_edit || ! user_can( $user_id, Settings::gate_override_capability() ) ) {
+			$message = $may_edit
+				? self::cannot_override_message( (bool) $this->blocking( $post ), null !== $this->approvals_missing( $post ) )
+				: self::cannot_override_message( false, false );
 
-		$reason = trim( sanitize_textarea_field( $reason ) );
-		if ( '' === $reason ) {
-			return new \WP_Error( 'axle_review_reason_required', __( 'Give a reason for publishing with open notes.', 'axle-review' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'axle_review_cannot_override', $message, array( 'status' => 403 ) );
 		}
 
 		$notes     = $this->blocking( $post );
 		$approvals = $this->approvals_missing( $post );
+		$reason    = trim( sanitize_textarea_field( $reason ) );
+		if ( '' === $reason ) {
+			return new \WP_Error( 'axle_review_reason_required', self::reason_required_message( (bool) $notes, null !== $approvals ), array( 'status' => 400 ) );
+		}
+
 		if ( $approvals ) {
 			$this->log_approval_override( $post, $user_id, $reason, $approvals );
 		}
@@ -554,10 +560,51 @@ final class Gate implements Service {
 		 * @param int           $user_id Who.
 		 * @param string        $reason  Why.
 		 * @param \WP_Comment[] $notes   The open notes the reason went on.
+		 * @param array|null    $approvals The missing approvals, or null when none were missing.
 		 */
-		do_action( 'axle_review_gate_overridden', $post, $user_id, $reason, $notes );
+		do_action( 'axle_review_gate_overridden', $post, $user_id, $reason, $notes, $approvals );
 
 		return true;
+	}
+
+	/**
+	 * The refusal for someone who may not publish past the gate.
+	 *
+	 * @param bool $notes     Open notes hold the post back.
+	 * @param bool $approvals Approvals are missing.
+	 * @return string
+	 */
+	private static function cannot_override_message( bool $notes, bool $approvals ): string {
+		if ( $notes && $approvals ) {
+			return __( 'You cannot publish with open notes and without enough approvals.', 'axle-review' );
+		}
+		if ( $notes ) {
+			return __( 'You cannot publish past open notes.', 'axle-review' );
+		}
+
+		return $approvals
+			? __( 'You cannot publish without enough approvals.', 'axle-review' )
+			: __( 'You cannot publish past the publish gate.', 'axle-review' );
+	}
+
+	/**
+	 * Asks for the reason to publish past the gate.
+	 *
+	 * @param bool $notes     Open notes hold the post back.
+	 * @param bool $approvals Approvals are missing.
+	 * @return string
+	 */
+	private static function reason_required_message( bool $notes, bool $approvals ): string {
+		if ( $notes && $approvals ) {
+			return __( 'Give a reason for publishing with open notes and without enough approvals.', 'axle-review' );
+		}
+		if ( $notes ) {
+			return __( 'Give a reason for publishing with open notes.', 'axle-review' );
+		}
+
+		return $approvals
+			? __( 'Give a reason for publishing without enough approvals.', 'axle-review' )
+			: __( 'Give a reason for publishing past the publish gate.', 'axle-review' );
 	}
 
 	/**
