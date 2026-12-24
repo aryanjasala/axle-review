@@ -4,7 +4,7 @@ Tags: preview, draft, feedback, approval, editorial workflow
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -173,6 +173,9 @@ Yes, per site. A network admin can pause review links on every site at once from
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
 
 == Changelog ==
+
+= 1.5.2 =
+* Fix: drop a deleted site's tables on multisite
 
 = 1.5.1 =
 * Fix: hold back new posts sent as published without their approvals
