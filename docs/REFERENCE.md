@@ -307,7 +307,7 @@ add_filter( 'axle_review_kill_link_on_status', function ( $statuses ) {
 | `axle_review_approval_outdated` | `( array $link, WP_Post $post, array $changes )` once, when a post was edited after an approval |
 | `axle_review_reask_sent` | `( array $link, int $by, bool $emailed )` after a reviewer was asked to look again |
 | `axle_review_gate_approvals_blocked` | `( WP_Post $post, array $approvals, string $to )` when too few approvals held publishing back |
-| `axle_review_gate_overridden` | `( WP_Post $post, int $user_id, string $reason, WP_Comment[] $notes )` after someone chose to publish anyway |
+| `axle_review_gate_overridden` | `( WP_Post $post, int $user_id, string $reason, WP_Comment[] $notes, ?array $approvals )` after someone chose to publish anyway. `$approvals` is the missing approvals, or null |
 | `axle_review_digest_sent` | `( int $user_id, array $items )` after a digest email |
 | `axle_review_slack_failed` | `( array\|WP_Error $response, string $event )` when Slack refused a message |
 
