@@ -4,7 +4,7 @@ Tags: preview, draft, feedback, approval, editorial workflow
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -173,6 +173,31 @@ Yes, per site. A network admin can pause review links on every site at once from
 8. A working copy of a live page in the editor: share it, then "Publish the change" when it is approved.
 
 == Changelog ==
+
+= 1.5.0 =
+* New: team lists per post and type, and a list of every launch
+* Fix: count approvals per person, and drop revoked or unfit ones
+* Fix: fail the WP-CLI commands that could not do their work
+* Fix: keep change plan and went-live script output to the list
+* Fix: keep the post's HTML when a note is added from WP-CLI
+* Fix: keep quote marks and accents in a note's anchor
+* Fix: link to the post in the did not go live email
+* Fix: publish an approved post without filtering its HTML
+* New: publish a draft by itself once it is approved
+* New: the publish gate waits for an approval from every team
+* Fix: keep the launch draft list in a scrolling box
+* Fix: use logical CSS in the went-live panel
+* Fix: ask before revoking a launch
+* Fix: launches stay accurate for old, trashed and re-keyed posts
+* Fix: align a long page once and cap the merge table
+* Fix: keep the went-live text only for reviewed posts
+* Fix: show both values of a custom field conflict
+* Fix: keep link passwords exactly as typed
+* Fix: publish anyway replaces custom fields too
+* Fix: a failed reminder email keeps the reviewer's link
+* Fix: scheduling one approved post keeps the launch approved
+* Fix: a dead launch no longer holds other posts back
+* Fix: keep reviewer notes when a merge keeps live edits
 
 = 1.4.0 =
 * New: launches, live edit merging, went-live history
