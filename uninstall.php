@@ -85,3 +85,9 @@ if ( is_multisite() ) {
 foreach ( array( 'axle_review_notify', 'axle_review_inbox_seen', 'axle_review_digest_sent', 'axle_review_steps_dismissed' ) as $axle_review_meta ) {
 	delete_metadata( 'user', 0, $axle_review_meta, '', true );
 }
+
+// Tables of sites deleted while the plugin was not loaded.
+if ( is_multisite() ) {
+	require_once __DIR__ . '/src/SiteTables.php';
+	\AryanX\Axle\Review\SiteTables::drop_orphaned();
+}

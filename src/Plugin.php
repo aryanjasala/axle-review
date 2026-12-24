@@ -231,6 +231,7 @@ final class Plugin {
 	 */
 	private function register(): void {
 		Schema::maybe_upgrade();
+		SiteTables::register();
 
 		$links_page = new LinksPage( $this->settings, $this->links, $this->events, $this->approvals );
 		$services   = array(
